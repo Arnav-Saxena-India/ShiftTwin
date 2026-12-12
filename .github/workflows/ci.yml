@@ -24,6 +24,36 @@ jobs:
       - run: pip install -e "contracts[dev]" -e "engine[dev]" -e "vision[dev]" -e "advisor[dev]" -e "api[dev]"
       - run: pytest -q ${{ matrix.module }}
 
+  # The same container that goes online, with the same kind of database.
+  container:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t shifttwin-api .
+      - name: CCTV libraries load
+        run: docker run --rm shifttwin-api python -c "import cv2, mediapipe; print(cv2.__version__, mediapipe.__version__)"
+      - name: Scores a station with 1 CPU and 2 GB
+        run: |
+          docker run -d --name api --network host --cpus 1 --memory 2g -e PORT=8090 \
+            -e DATABASE_URL=postgresql://postgres:test@localhost:5432/postgres shifttwin-api
+          curl --retry 30 --retry-delay 1 --retry-all-errors -fsS localhost:8090/health
+          curl -fsS -X POST localhost:8090/stations/bin-pick/optimise -o answer.json
+          python3 -c "
+          import json
+          result = json.load(open('answer.json'))['result']
+          assert result['source'] == 'engine'
+          print('::notice::%.1f s for %d layouts' % (result['seconds'], result['layouts_tested']))"
+          echo "::notice::Image $(docker image inspect shifttwin-api --format '{{.Size}}' | numfmt --to=si), memory in use $(docker stats --no-stream --format '{{.MemUsage}}' api)"
+      - if: failure()
+        run: docker logs api
+
   web:
     runs-on: ubuntu-latest
     defaults:

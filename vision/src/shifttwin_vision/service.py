@@ -15,7 +15,7 @@ from .body import to_station_axes
 from .landmarks import read_video
 from .measure import measure
 
-MAX_BYTES = 80 * 1024 * 1024
+MAX_BYTES = 30 * 1024 * 1024  # Cloud Run refuses anything over 32 MB
 # CCTV recorders often export AVI or MKV
 ALLOWED = {".mp4", ".mov", ".webm", ".avi", ".mkv"}
 
@@ -32,7 +32,7 @@ def post_measure(
         raise HTTPException(415, "Upload an MP4, AVI, MKV, MOV or WebM clip.")
     data = video.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
-        raise HTTPException(413, "That clip is over 80 MB. Trim it to 30 seconds.")
+        raise HTTPException(413, "That clip is over 30 MB. Trim it to 30 seconds.")
 
     # The clip exists only inside this block. We keep joint positions, never
     # the footage.

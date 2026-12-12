@@ -8,7 +8,7 @@ import type { VideoMeasurement } from "@/contracts/types";
 import { measureVideo } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
-const MAX_MB = 80;
+const MAX_MB = 30;
 
 /** Sends one CCTV clip off to be measured. The numbers it finds are a starting
     point that the user checks, never a final answer. */
