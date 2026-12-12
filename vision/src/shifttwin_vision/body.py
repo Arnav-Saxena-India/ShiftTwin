@@ -94,6 +94,20 @@ def _to_origin(xyz: np.ndarray) -> np.ndarray:
     return xyz - np.array([ankles[0], _floor(xyz), ankles[2]])
 
 
+SMOOTHING_SECONDS = 0.15  # long enough to calm jitter, short enough to keep a lift
+
+
+def _smooth(seconds: np.ndarray, xyz: np.ndarray) -> np.ndarray:
+    """Average each frame with the frames within half the window either side.
+
+    Uses each frame's time, not its number: CCTV drops frames unevenly.
+    ponytail: n x n time mask, fine for a 40 s clip (~1,200 frames); switch to
+    a sliding window with np.searchsorted if clips get much longer."""
+    near = np.abs(seconds[:, None] - seconds[None, :]) <= SMOOTHING_SECONDS / 2
+    weights = near / near.sum(axis=1, keepdims=True)
+    return np.einsum("ij,jkd->ikd", weights, xyz)
+
+
 # Each joint is the average of these MediaPipe landmarks.
 LANDMARKS = {
     Joint.HEAD: (7, 8),  # between the ears
@@ -129,5 +143,5 @@ def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFr
     """
     seconds, xyz, visibility = _to_arrays(frames)
     xyz = _to_origin(_scale(_face_forward(_level(xyz)), stature_cm))
-    joints = _joints(xyz)
-    raise NotImplementedError  # steps 7-8 still to come
+    joints = _joints(_smooth(seconds, xyz))
+    raise NotImplementedError  # step 8 still to come
