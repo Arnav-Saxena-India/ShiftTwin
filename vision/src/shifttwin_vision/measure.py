@@ -4,7 +4,8 @@ import numpy as np
 
 from shifttwin_contracts import Joint, Measured, PoseFrame, VideoMeasurement
 
-from .body import _smooth
+from .body import _smooth, camera_tilt_deg
+from .landmarks import RawFrame
 from .lifts import find_lifts, hands, reach
 
 # How far lifts may disagree before we trust a number less: the accuracy we
@@ -14,6 +15,8 @@ ENOUGH_LIFTS = 3
 TURN_SECONDS = 0.1  # the turn is the median twist this long either side of the place
 SLOW_FPS = 10  # below this, short stops at the pick and place can fall between frames
 LOST_SECONDS = 0.5  # a gap this long means MediaPipe lost the worker
+STEEP_DEG = 35  # a camera looking down more than this hides the trunk's twist
+EDGE_SHARE = 0.1  # warn when the worker is near the picture's edge this often
 
 
 def _twist(frame: PoseFrame) -> float:
@@ -99,3 +102,20 @@ def measure(frames: list[PoseFrame], *, fps: float) -> VideoMeasurement:
         **found, lifts_seen=len(lifts), fps=fps, frames=_pick_on_x(frames, direction),
         warnings=warnings, source="video",
     )
+
+
+def with_camera_checks(found: VideoMeasurement, raw: list[RawFrame]) -> VideoMeasurement:
+    """What only the raw clip can tell: how the camera sees the worker."""
+    if not raw or found.lifts_seen == 0:
+        return found
+    update: dict = {"warnings": list(found.warnings)}
+    tilt = camera_tilt_deg(raw)
+    if tilt > STEEP_DEG:
+        update["warnings"].append(f"The camera looks down steeply ({tilt:.0f} degrees), "
+                                  "so the turn angle is uncertain. Please check it.")
+        update["turn_deg"] = found.turn_deg.model_copy(
+            update={"confidence": round(found.turn_deg.confidence / 2, 2)})
+    if np.mean([frame.near_edge for frame in raw]) >= EDGE_SHARE:
+        update["warnings"].append("The worker is often near the edge of the picture, where wide lenses "
+                                  "bend it. Distances may be off; please check them.")
+    return found.model_copy(update=update)
