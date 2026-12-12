@@ -1,0 +1,135 @@
+import type {
+  Advice,
+  Language,
+  ParsedLimits,
+  Station,
+  StationInput,
+  VideoMeasurement,
+} from "@/contracts/types";
+import sampleAdvice from "@/contracts/advice.json";
+import sampleStations from "@/contracts/stations.json";
+
+/**
+ * With no API address, a published copy of the site shows the sample stations.
+ * It must not go looking for a server on the visitor's own computer.
+ */
+const BASE =
+  process.env.NEXT_PUBLIC_API_URL ??
+  (process.env.NODE_ENV === "development" ? "http://localhost:8000" : null);
+
+export const samples = sampleStations as unknown as Station[];
+
+/** The API answered, and the answer was no. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Nothing answered. */
+export class OfflineError extends Error {
+  constructor() {
+    super("The ShiftTwin service is not running, so this can't be done right now.");
+  }
+}
+
+async function call<T>(path: string, init: RequestInit = {}, seconds = 20): Promise<T> {
+  if (!BASE) throw new OfflineError();
+  let response: Response;
+  try {
+    response = await fetch(BASE + path, { ...init, signal: AbortSignal.timeout(seconds * 1000) });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "TimeoutError")
+      throw new ApiError("This is taking too long. Please try again.", 408);
+    throw new OfflineError();
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const detail = typeof body?.detail === "string" ? body.detail : null;
+    throw new ApiError(
+      detail ??
+        (response.status === 422
+          ? "Some of these numbers are outside what we can work with."
+          : "Something went wrong on our side. Please try again."),
+      response.status,
+    );
+  }
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+const send = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export interface Loaded<T> {
+  data: T;
+  /** False when the bundled samples are standing in for the API. */
+  live: boolean;
+}
+
+export async function listStations(): Promise<Loaded<Station[]>> {
+  try {
+    return { data: await call<Station[]>("/stations", {}, 6), live: true };
+  } catch (error) {
+    if (error instanceof OfflineError) return { data: samples, live: false };
+    throw error;
+  }
+}
+
+export async function getStation(id: string): Promise<Loaded<Station>> {
+  try {
+    return { data: await call<Station>(`/stations/${encodeURIComponent(id)}`, {}, 6), live: true };
+  } catch (error) {
+    const sample = samples.find((s) => s.id === id);
+    if (error instanceof OfflineError && sample) return { data: sample, live: false };
+    throw error;
+  }
+}
+
+export const createStation = (input: StationInput) =>
+  call<Station>("/stations", send("POST", input));
+
+export const updateStation = (id: string, input: StationInput) =>
+  call<Station>(`/stations/${id}`, send("PUT", input));
+
+export const deleteStation = (id: string) =>
+  call<void>(`/stations/${id}`, { method: "DELETE" });
+
+export const optimiseStation = (id: string) =>
+  call<Station>(`/stations/${id}/optimise`, { method: "POST" }, 120);
+
+export const readLimits = (text: string, task: Station["task"]) =>
+  call<ParsedLimits>("/advisor/limits", send("POST", { text, task }), 60);
+
+/** Null when there is nothing to say about this station in particular. */
+export async function getAdvice(station: Station, language: Language): Promise<Advice | null> {
+  if (!station.result) return null;
+  let advice: Advice;
+  try {
+    advice = await call<Advice>(
+      "/advisor/explain",
+      send("POST", { task: station.task, result: station.result, language }),
+      60,
+    );
+  } catch (error) {
+    if (!(error instanceof OfflineError)) throw error;
+    advice = sampleAdvice as Advice;
+  }
+  // The sample advice is about the first sample station and no other.
+  if (advice.written_by !== "sample") return advice;
+  const about = JSON.stringify(samples[0].result?.changes.map((c) => [c.field, c.before, c.after]));
+  const ours = JSON.stringify(station.result.changes.map((c) => [c.field, c.before, c.after]));
+  return about === ours && language === "en" ? advice : null;
+}
+
+export function measureVideo(video: File, statureCm: number): Promise<VideoMeasurement> {
+  const form = new FormData();
+  form.append("video", video);
+  form.append("stature_cm", String(statureCm));
+  return call<VideoMeasurement>("/vision/measure", { method: "POST", body: form }, 180);
+}

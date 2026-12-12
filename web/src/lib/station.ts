@@ -1,0 +1,147 @@
+import type {
+  Assessment,
+  Layout,
+  LayoutLimits,
+  LiftTask,
+  Station,
+  Worker,
+  WorkerAssessment,
+} from "@/contracts/types";
+import replay from "@/contracts/shift_replay.json";
+import { reach, sketchFrames } from "./pose";
+import type { StageView, Surface } from "./scene";
+
+export type Field = keyof Layout;
+export const FIELDS: Field[] = [
+  "pick_height_cm",
+  "pick_distance_cm",
+  "place_height_cm",
+  "place_distance_cm",
+  "turn_deg",
+];
+
+export const FIELD_TEXT: Record<Field, { label: string; unit: string; help: string }> = {
+  pick_height_cm: { label: "Pick height", unit: "cm", help: "Floor to the hands" },
+  pick_distance_cm: { label: "Pick reach", unit: "cm", help: "Ankles to the hands" },
+  place_height_cm: { label: "Place height", unit: "cm", help: "Floor to the hands" },
+  place_distance_cm: { label: "Place reach", unit: "cm", help: "Ankles to the hands" },
+  turn_deg: { label: "Body twist", unit: "°", help: "Shoulders turned away from the hips" },
+};
+
+export const withUnit = (field: Field, value: number) =>
+  `${Math.round(value)}${FIELD_TEXT[field].unit === "°" ? "°" : " cm"}`;
+
+/** What to do on the floor, in the words someone would use there. */
+export function changeText(field: Field, before: number, after: number): string {
+  const up = after > before;
+  switch (field) {
+    case "pick_height_cm":
+      return up ? "Raise the pick point" : "Lower the pick point";
+    case "pick_distance_cm":
+      return up ? "Move the pick point back" : "Bring the pick point closer";
+    case "place_height_cm":
+      return up ? "Raise the place point" : "Lower the place point";
+    case "place_distance_cm":
+      return up ? "Place further away" : "Let the worker step in to place";
+    case "turn_deg":
+      return up ? "Allow more twist" : "Step round instead of twisting";
+  }
+}
+
+/** Damage at which the lifting tool gives even odds that a job is high-risk. */
+export const LIMIT_DAMAGE = replay.limit_damage;
+
+/**
+ * Daily back load as a share of the shift limit: 1 is the limit. Every lift in
+ * a shift adds the same damage, so part of a shift is a straight share of it.
+ */
+export const loadShare = (damage: number, partOfShift = 1) => (damage * partOfShift) / LIMIT_DAMAGE;
+
+/** Hours into the shift when the limit is reached, or null if it never is. */
+export function crossesAt(damage: number, shiftHours: number): number | null {
+  const full = loadShare(damage);
+  return full > 1 ? shiftHours / full : null;
+}
+
+export const worst = (a: Assessment): WorkerAssessment =>
+  a.workers.find((w) => w.worker.label === a.worst_worker) ?? a.workers[0];
+
+export const workerIn = (a: Assessment, label: string): WorkerAssessment =>
+  a.workers.find((w) => w.worker.label === label) ?? worst(a);
+
+export const totalLifts = (task: LiftTask) => Math.round(task.lifts_per_hour * task.shift_hours);
+
+export const sameLayout = (a: Layout, b: Layout) =>
+  FIELDS.every((f) => Math.abs(a[f] - b[f]) < 0.5);
+
+/** True when the result was worked out for this station and not borrowed. */
+export const resultFits = (station: Station) =>
+  !!station.result && sameLayout(station.result.before.layout, station.task.layout);
+
+const fixed = (limits: LayoutLimits | undefined, field: "pick_height_cm" | "place_height_cm") => {
+  const range = limits?.[field];
+  return !!range && range.min === range.max;
+};
+
+function surfaces(task: LiftTask, limits?: LayoutLimits): { pick: Surface; place: Surface } {
+  const { pick_height_cm: pick, place_height_cm: place } = task.layout;
+  const kind = (height: number, isFixed: boolean): Surface =>
+    height >= 130 ? "shelf" : isFixed ? "conveyor" : "lift";
+  const pickKind = kind(pick, fixed(limits, "pick_height_cm"));
+  const placeFixed = fixed(limits, "place_height_cm") || pickKind !== "conveyor";
+  return { pick: pickKind, place: kind(place, placeFixed && place >= 45) };
+}
+
+/** A lift with no twist to somewhere well above or below stays straight ahead. */
+function bearing({ layout }: LiftTask): number {
+  const straight =
+    layout.turn_deg < 20 && Math.abs(layout.pick_height_cm - layout.place_height_cm) >= 40;
+  return straight ? 0 : Math.max(90, layout.turn_deg);
+}
+
+/** Everything the 3D stage needs. The station decides what it looks like, and
+    `layout` can be any other arrangement of it. */
+export function stageView(
+  task: LiftTask,
+  limits: LayoutLimits | undefined,
+  layout: Layout,
+  worker: Worker,
+  tone: "before" | "after",
+  scored?: WorkerAssessment,
+): StageView {
+  return {
+    frames: scored?.keyframes ?? sketchFrames(layout, worker),
+    layout,
+    statureCm: worker.stature_cm,
+    bearingDeg: bearing(task),
+    ...surfaces(task, limits),
+    tone,
+  };
+}
+
+export type End = "pick" | "place";
+
+/** Height and reach of the hands at one end of the lift. */
+export const handsAt = (layout: Layout, end: End) =>
+  end === "pick"
+    ? { height: layout.pick_height_cm, distance: layout.pick_distance_cm }
+    : { height: layout.place_height_cm, distance: layout.place_distance_cm };
+
+/** The end of the lift that needs fixing most, which is the one worth drawing. */
+export function harderEnd(layout: Layout, scored?: Assessment): End {
+  if (scored) {
+    const { origin, destination } = scored.niosh;
+    return origin.rwl_kg <= destination.rwl_kg ? "pick" : "place";
+  }
+  // Not scored yet: further from knuckle height and further away is harder.
+  const strain = (end: End) => {
+    const { height, distance } = handsAt(layout, end);
+    return Math.abs(height - 75) + distance;
+  };
+  return strain("pick") >= strain("place") ? "pick" : "place";
+}
+
+export const poseAtEnd = (layout: Layout, statureCm: number, end: End = "pick") => {
+  const { height, distance } = handsAt(layout, end);
+  return reach(statureCm, distance, height);
+};
