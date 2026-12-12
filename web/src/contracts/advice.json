@@ -1,0 +1,15 @@
+{
+ "headline": "Raise the bin and bring it closer",
+ "steps": [
+  "Raise the bin from 35 cm to 84 cm. A fixed stand is enough.",
+  "Bring the bin closer: 27 cm from the worker's ankles, not 50 cm.",
+  "Let the worker step in to the conveyor, so the load is placed 27 cm away.",
+  "Cut the turn from 60° to 13° by moving the bin beside the conveyor."
+ ],
+ "why": "The lifting index falls from 2.12 to 0.93, and daily back loading drops by 79% for the worst-off worker.",
+ "caveats": [
+  "Sample data. Check the measurements at the station before changing anything."
+ ],
+ "language": "en",
+ "written_by": "sample"
+}
