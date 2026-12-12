@@ -42,6 +42,8 @@ RANGES = {
     "turn_deg": (0, 90),
 }
 KNUCKLE_CM = 75  # where the NIOSH equation allows the most weight
+TURN_STEP = 5  # degrees. Nobody can set a body twist more finely than that.
+START_COST = 0.3  # of one field's effort, spent as soon as it moves at all
 
 OPTUNA_SHARE = 1 / 3  # of the trials. Its bookkeeping costs more than our scoring.
 GENERATION = 50
@@ -57,12 +59,17 @@ class NoLayout(ValueError):
 
 
 def effort(before: Layout, after: Layout) -> float:
-    """0 when nothing moves, 100 when everything moves as far as it can."""
-    moved = (
-        min(1, abs(getattr(after, f) - getattr(before, f)) / (RANGES[f][1] - RANGES[f][0]))
-        for f in FIELDS
-    )
-    return 100 * sum(moved) / len(FIELDS)
+    """0 when nothing moves, 100 when everything moves as far as it can.
+
+    Starting to move something costs more than moving it a bit further, so two
+    clear changes beat five small ones."""
+    total = 0.0
+    for field in FIELDS:
+        low, high = RANGES[field]
+        share = min(1, abs(getattr(after, field) - getattr(before, field)) / (high - low))
+        if share > 0:
+            total += START_COST + (1 - START_COST) * share
+    return 100 * total / len(FIELDS)
 
 
 @dataclass(frozen=True)
@@ -94,7 +101,7 @@ def _bounds(field: str) -> tuple[float, float]:
 
 
 def _choices(request: OptimiseRequest) -> dict[str, list[float]]:
-    """Every value to try for each field, a centimetre or a degree apart."""
+    """Every value to try for each field."""
     choices = {}
     for field in FIELDS:
         now = getattr(request.task.layout, field)
@@ -106,8 +113,11 @@ def _choices(request: OptimiseRequest) -> dict[str, list[float]]:
         low, high = max(low, least), min(high, most)
         if low > high:
             raise NoLayout(f"No station has a {field.rsplit('_', 1)[0].replace('_', ' ')} like that.")
-        steps = {low, high, *range(math.ceil(low), math.floor(high) + 1)}
-        steps = {float(v) for v in steps if abs(v - now) >= 1}
+        whole = range(math.ceil(low), math.floor(high) + 1)
+        if field == "turn_deg":
+            whole = [v for v in whole if v % TURN_STEP == 0]
+        steps = {low, high, *whole}
+        steps = {float(v) for v in steps if abs(v - now) >= 1}  # too small to bother with
         if low <= now <= high:
             steps.add(now)
         # A limit within 1 cm of today, but not including it

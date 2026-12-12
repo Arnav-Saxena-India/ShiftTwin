@@ -60,8 +60,9 @@ def test_the_fix_moves_no_more_than_it_has_to(task, population):
     """Put any one field back by a step and the station is over a limit again."""
     result = optimise(OptimiseRequest(task=task, population=population))
     for change in result.changes:
-        step = 1 if change.before > change.after else -1
-        if abs(change.before - change.after) <= 1:
+        step = 5 if change.field == "turn_deg" else 1
+        step = step if change.before > change.after else -step
+        if abs(change.before - change.after) <= abs(step):
             continue
         layout = result.after.layout.model_copy(update={change.field: change.after + step})
         back = assess(task.model_copy(update={"layout": layout}), population)
@@ -132,7 +133,11 @@ def test_impossible_limits_are_an_error(task, population, limit):
 def test_effort_counts_how_much_of_the_station_moves(task):
     now = task.layout
     assert effort(now, now) == 0
-    assert effort(now, now.model_copy(update={"turn_deg": 15})) == pytest.approx(10)  # 45 of 90, one of five
+    # Half of one field's range, out of five fields: (0.3 + 0.7 x 0.5) / 5
+    assert effort(now, now.model_copy(update={"turn_deg": 15})) == pytest.approx(13)
+    one_big = now.model_copy(update={"pick_height_cm": 55})
+    two_small = now.model_copy(update={"pick_height_cm": 45, "place_height_cm": 90})
+    assert effort(now, one_big) < effort(now, two_small)
     assert set(FIELDS) == set(type(now).model_fields)
 
 
