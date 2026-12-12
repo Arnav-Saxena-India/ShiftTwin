@@ -54,6 +54,20 @@ def _level(xyz: np.ndarray) -> np.ndarray:
     return xyz @ rotation.T
 
 
+def _face_forward(xyz: np.ndarray) -> np.ndarray:
+    """Turn the levelled clip about y so the upright worker faces +x.
+
+    Then z points to the worker's right, as the contract asks. Turning x
+    towards the pick needs the lifts, so measure.py does that later."""
+    left = (xyz[:, HIPS[0]] - xyz[:, HIPS[1]])[_upright(xyz)].mean(axis=0)
+    forward = np.cross(left, [0.0, 1.0, 0.0])
+    forward[1] = 0.0
+    angle = np.arctan2(forward[2], forward[0])  # +x is angle 0
+    cos, sin = np.cos(angle), np.sin(angle)
+    rotation = np.array([[cos, 0, sin], [0, 1, 0], [-sin, 0, cos]])  # turns forward onto +x
+    return xyz @ rotation.T
+
+
 def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFrame]:
     """Level the body first: a CCTV camera looks down, so its "up" is not ours.
     Then scale to the worker's real height, put the floor at y = 0 and the origin
@@ -62,5 +76,5 @@ def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFr
     MediaPipe has no l5s1, neck or hand joints. Derive them.
     """
     seconds, xyz, visibility = _to_arrays(frames)
-    xyz = _level(xyz)
-    raise NotImplementedError  # steps 3-8 still to come
+    xyz = _face_forward(_level(xyz))
+    raise NotImplementedError  # steps 4-8 still to come
