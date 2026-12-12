@@ -40,10 +40,13 @@ the `DATABASE_URL`. It contains a password, so never commit it.
 then run this from the top of the repo:
 
 ```bash
-gcloud run deploy shifttwin-api --source . --region asia-southeast1 \
+gcloud run deploy shifttwin-api --source . --region asia-south1 \
   --allow-unauthenticated --cpu 1 --memory 2Gi \
   --min-instances 0 --max-instances 1 --concurrency 8 --timeout 300
 ```
+
+Mumbai (`asia-south1`) is close by and in Google's cheaper price tier. Singapore and
+Delhi are not.
 
 In the console, open the service and add `DATABASE_URL` under Variables. Check that
 `/health` answers. Then set a budget alert, so a surprise can't get expensive.
