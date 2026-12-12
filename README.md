@@ -6,6 +6,8 @@ Film one lift. ShiftTwin replays it across a whole shift, searches thousands of
 station layouts, and tells you what to move. One change helps everyone who uses
 that station.
 
+![The home page: a worker bends to a low bin while the shift clock runs](docs/images/home.jpg)
+
 Team T37 · HealthTech Buildathon · Track 04, Catching Injuries Before They Happen
 
 ```text
@@ -42,6 +44,21 @@ uvicorn shifttwin_api.main:app --port 8000 --reload
 Open http://localhost:8000/docs. Every route answers from the first day. A part
 nobody has written yet returns sample data marked `"source": "sample"`.
 
+## Run the website
+
+It needs Node 20.9 or newer. Leave the API running and open a second terminal:
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. Without the API, the site still works and shows the
+sample stations.
+
+![The studio at the end of a shift, past the limit since 15:32](docs/images/studio.jpg)
+
 ## What we claim, and what we don't
 
 - We compare layouts using published equations. We don't measure the force
@@ -50,3 +67,6 @@ nobody has written yet returns sample data marked `"source": "sample"`.
   the chance that a person gets hurt.
 - The language model never calculates a score. Every number comes from a formula.
 - ShiftTwin helps a safety team decide. It does not replace an ergonomist.
+
+Parts of the website are adapted from an earlier project. See
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
