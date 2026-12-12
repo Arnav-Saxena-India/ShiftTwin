@@ -11,6 +11,9 @@ from .lifts import find_lifts, hands, reach
 # promise against the tape measure (README), and a guess for the turn.
 TOLERANCE = {"height": 8.0, "distance": 10.0, "turn": 15.0}
 ENOUGH_LIFTS = 3
+TURN_SECONDS = 0.1  # the turn is the median twist this long either side of the place
+SLOW_FPS = 10  # below this, short stops at the pick and place can fall between frames
+LOST_SECONDS = 0.5  # a gap this long means MediaPipe lost the worker
 
 
 def _twist(frame: PoseFrame) -> float:
@@ -69,9 +72,20 @@ def measure(frames: list[PoseFrame], *, fps: float) -> VideoMeasurement:
         "pick_distance_cm": _measured(list(out[picks] * 100), TOLERANCE["distance"], seen),
         "place_height_cm": _measured(list(path[places, 1] * 100), TOLERANCE["height"], seen),
         "place_distance_cm": _measured(list(out[places] * 100), TOLERANCE["distance"], seen),
-        "turn_deg": _measured([_twist(frames[i]) for i in places], TOLERANCE["turn"], seen),
+        "turn_deg": _measured(
+            # One frame's shoulders and hips are noisy; the twist barely changes over 0.2 s.
+            [float(np.median([_twist(frames[j]) for j in np.flatnonzero(abs(t - t[i]) <= TURN_SECONDS)]))
+             for i in places],
+            TOLERANCE["turn"], seen,
+        ),
     }
 
+    if fps < SLOW_FPS:
+        warnings.append(f"The clip has only {fps:.1f} frames a second. Pick and place heights may be off; "
+                        f"record at {SLOW_FPS} or more if the recorder allows it.")
+    gap = float(np.diff(t).max()) if len(t) > 1 else 0.0
+    if gap >= LOST_SECONDS:
+        warnings.append(f"We lost sight of the worker for {gap:.1f} s. Someone may have blocked the view.")
     if len(lifts) < ENOUGH_LIFTS:
         warnings.append(f"Only {len(lifts)} lift(s) seen. Film {ENOUGH_LIFTS} or more so we can check the numbers agree.")
     if seen < 0.5:
