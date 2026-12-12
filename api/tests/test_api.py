@@ -1,0 +1,63 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from shifttwin_api.main import app, get_store
+from shifttwin_api.store import Store, database_url
+
+
+@pytest.fixture
+def client(tmp_path):
+    store = Store(f"sqlite:///{tmp_path / 'test.db'}")
+    store.add_samples()
+    app.dependency_overrides[get_store] = lambda: store
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+    store.engine.dispose()
+
+
+def new_station(client):
+    first = client.get("/stations").json()[0]
+    keep = ("name", "site", "task", "population", "limits")
+    return {**{key: first[key] for key in keep}, "name": "My station"}
+
+
+def test_starts_with_three_samples(client):
+    rows = client.get("/stations").json()
+    assert len(rows) == 3
+    assert all(row["result"]["source"] == "sample" for row in rows)
+
+
+def test_create_optimise_edit_delete(client):
+    body = new_station(client)
+    created = client.post("/stations", json=body)
+    assert created.status_code == 201
+    path = f"/stations/{created.json()['id']}"
+    assert created.json()["result"] is None
+
+    assert client.post(f"{path}/optimise").json()["result"]["candidates"]
+    assert client.get(path).json()["result"] is not None
+
+    body["task"]["load_kg"] = 20
+    edited = client.put(path, json=body).json()
+    assert edited["task"]["load_kg"] == 20
+    assert edited["result"] is None, "an edited station must not keep its old result"
+
+    assert client.delete(path).status_code == 204
+    assert client.get(path).status_code == 404
+
+
+@pytest.mark.parametrize("load", [0, -5, "heavy"])
+def test_bad_input_is_refused(client, load):
+    body = new_station(client)
+    body["task"]["load_kg"] = load
+    assert client.post("/stations", json=body).status_code == 422
+
+
+def test_all_modules_are_mounted(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    assert {"/engine/optimise", "/vision/measure", "/advisor/explain"} <= set(paths)
+
+
+def test_hosted_postgres_urls_work(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgres://u:p@host/db")
+    assert database_url() == "postgresql+psycopg://u:p@host/db"
