@@ -33,7 +33,11 @@ class Model(BaseModel):
 
 class Layout(Model):
     """The five numbers that describe a lifting station. The optimiser may
-    change these and nothing else."""
+    change these and nothing else.
+
+    turn_deg is how far the trunk twists away from the hips while placing. It is
+    not the angle between the two surfaces: a worker who steps round to face the
+    place point has almost none."""
 
     pick_height_cm: Annotated[float, Field(ge=0, le=220)]
     pick_distance_cm: Annotated[float, Field(ge=15, le=120)]

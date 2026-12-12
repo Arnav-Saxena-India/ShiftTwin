@@ -281,7 +281,7 @@
     },
     "Layout": {
       "additionalProperties": false,
-      "description": "The five numbers that describe a lifting station. The optimiser may\nchange these and nothing else.",
+      "description": "The five numbers that describe a lifting station. The optimiser may\nchange these and nothing else.\n\nturn_deg is how far the trunk twists away from the hips while placing. It is\nnot the angle between the two surfaces: a worker who steps round to face the\nplace point has almost none.",
       "properties": {
         "pick_height_cm": {
           "maximum": 220,
