@@ -54,8 +54,8 @@ export function Hero() {
             Fix the workstation, not the worker.
           </h1>
           <p className="mt-6 max-w-lg text-lg text-bone-dim">
-            Film one lift. ShiftTwin repeats it over a whole shift on a digital twin, then finds the
-            layout that takes the load off the back.
+            Take one lift from your CCTV. ShiftTwin repeats it over a whole shift on a digital twin,
+            then finds the layout that takes the load off the back.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink href={`/stations/${station.id}`} look="accent">

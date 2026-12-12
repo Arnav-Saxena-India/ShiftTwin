@@ -41,7 +41,7 @@ const within = (v: number, min: number, max: number) => Number.isFinite(v) && v 
 
 export function StationEditor() {
   const router = useRouter();
-  const [way, setWay] = useState<"type" | "film">("type");
+  const [way, setWay] = useState<"type" | "cctv">("type");
   const [name, setName] = useState("");
   const [site, setSite] = useState("");
   const [load, setLoad] = useState(12);
@@ -169,10 +169,10 @@ export function StationEditor() {
             onChange={setWay}
             options={[
               { value: "type", label: "Use a tape measure" },
-              { value: "film", label: "Use a video" },
+              { value: "cctv", label: "Use a CCTV clip" },
             ]}
           />
-          {way === "film" && <VideoPicker onMeasured={measured} />}
+          {way === "cctv" && <VideoPicker onMeasured={measured} />}
           <div className="space-y-5">
             {FIELDS.map((field) => (
               <SliderField

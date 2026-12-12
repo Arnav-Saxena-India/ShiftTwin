@@ -6,7 +6,7 @@ because unfinished parts answer with sample data.
 | Person | Area | Folders | Start here |
 |---|---|---|---|
 | **Prayag** | The digital twin: scoring, shift replay and layout search. Also the website. | `engine/`, `contracts/`, `web/` | [engine/README.md](engine/README.md) |
-| **Rishabh** | Computer vision: from phone video to measurements | `vision/` | [vision/README.md](vision/README.md) |
+| **Rishabh** | Computer vision: from CCTV footage to measurements | `vision/` | [vision/README.md](vision/README.md) |
 | **Arnab** | Language AI, the API and putting it all online | `advisor/`, `api/` | [advisor/README.md](advisor/README.md), [api/README.md](api/README.md) |
 | **Veer** | Everything that isn't code | `docs/` | [docs/README.md](docs/README.md) |
 
@@ -31,22 +31,22 @@ Everyone works on the same step at the same time.
 
 | Step | Prayag | Rishabh | Arnab | Veer |
 |---|---|---|---|---|
-| **1. Basics** | LiFFT and NIOSH | Read a video, scale the body | Turn site limits into ranges | Update the deck, film 6 clips |
+| **1. Basics** | LiFFT and NIOSH | Read a CCTV clip, level and scale the body | Turn site limits into ranges | Update the deck, record 6 CCTV clips |
 | **2. Core** | Posture, REBA, replay | Find lifts, measure the station | Explain the fix in English | Tape-measure results, competitor check |
 | **3. Join** | Layout search, live scores on the site | Confidence and warnings, test on 6 clips | Put the API and site online | Ergonomist check, demo script |
-| **4. Polish** | Speed, edge cases | Awkward videos: dark, shaky, cut off | Hindi, fine-tune on Adaption | Rehearse, record a backup demo |
+| **4. Polish** | Speed, edge cases | Awkward footage: dark, crowded, blocked view | Hindi, fine-tune on Adaption | Rehearse, record a backup demo |
 
 At the end of each step, everyone opens a pull request and we run the whole app
 together once.
 
 **If time runs short, cut in this order:** fine-tuning, Hindi, the report, turn
-angle from video. Never cut the replay or the optimiser. They are the demo.
+angle from CCTV. Never cut the replay or the optimiser. They are the demo.
 
 ## Who is waiting on whom
 
 | From | To | What | Until it arrives |
 |---|---|---|---|
-| Veer | Rishabh | 6 filmed clips with tape-measure numbers | Use the synthetic lift in the tests |
+| Veer | Rishabh | 6 CCTV clips with tape-measure numbers | Use the synthetic lift in the tests |
 | Veer | Prayag | Body sizes with a source | Use `contracts/examples/population.json` |
 | Rishabh | Prayag | Measured layouts | Use `contracts/examples/lift_task.json` |
 | Prayag | Arnab | Real results to explain | Use `contracts/examples/optimise_result.json` |

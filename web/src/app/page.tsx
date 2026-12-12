@@ -67,7 +67,7 @@ export default function Home() {
 
       <section className="border-y border-rule bg-[#eae7df]">
         <div className={`${section} py-20 sm:py-28`}>
-          <h2 className={`${heading} max-w-3xl`}>From a phone video to a better station</h2>
+          <h2 className={`${heading} max-w-3xl`}>From a CCTV clip to a better station</h2>
           <div className="mt-12">
             <Steps />
           </div>
@@ -163,7 +163,7 @@ export default function Home() {
           <dl className="divide-y divide-[#cfcabb] border-y border-[#cfcabb]">
             {[
               ["Who will get hurt", "The risk score is the chance that a job like this would be classed as high-risk. It is not anyone's chance of an injury."],
-              ["Things a camera can't see", "One phone gives a good side view and a poor view of twist. ShiftTwin says how sure it is and asks you to check the rest."],
+              ["Things a camera can't see", "CCTV looks down from high up, so twist is hard to read. ShiftTwin says how sure it is of each number and asks you to check the rest."],
               ["Whether to go ahead", "Have an ergonomist look at a layout before you build it. The report is there to give them a head start."],
             ].map(([term, text]) => (
               <div key={term} className="grid gap-1 py-5 sm:grid-cols-[13rem_1fr] sm:gap-6">

@@ -4,7 +4,7 @@ Draft for 3 minutes. Check the time limit with the organisers.
 
 | Time | On screen | Say |
 |---|---|---|
-| 0:00 | A normal lift, filmed on a phone | "This is one lift. It looks fine." |
+| 0:00 | A normal lift on a CCTV camera | "This is one lift. It looks fine." |
 | 0:20 | The 3D body starts the shift at high speed. Back load climbs. | "Now watch the rest of the shift." |
 | 0:45 | The load passes the limit line | "That's one Tuesday." |
 | 0:55 | Type "we can't move the conveyor" | "Every real site has rules. We keep to them." |

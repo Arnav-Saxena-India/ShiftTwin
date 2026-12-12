@@ -16,7 +16,8 @@ from .landmarks import read_video
 from .measure import measure
 
 MAX_BYTES = 80 * 1024 * 1024
-ALLOWED = {".mp4", ".mov", ".webm"}
+# CCTV recorders often export AVI or MKV
+ALLOWED = {".mp4", ".mov", ".webm", ".avi", ".mkv"}
 
 router = APIRouter(prefix="/vision", tags=["vision"])
 
@@ -28,12 +29,12 @@ def post_measure(
 ) -> VideoMeasurement:
     suffix = Path(video.filename or "").suffix.lower()
     if suffix not in ALLOWED:
-        raise HTTPException(415, "Upload an MP4, MOV or WebM video.")
+        raise HTTPException(415, "Upload an MP4, AVI, MKV, MOV or WebM clip.")
     data = video.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
-        raise HTTPException(413, "That video is over 80 MB. Trim it to 30 seconds.")
+        raise HTTPException(413, "That clip is over 80 MB. Trim it to 30 seconds.")
 
-    # The video exists only inside this block. We keep joint positions, never
+    # The clip exists only inside this block. We keep joint positions, never
     # the footage.
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / f"clip{suffix}"
@@ -41,7 +42,7 @@ def post_measure(
         try:
             raw = read_video(path)
             if len(raw) < 2:
-                raise HTTPException(422, "We could not see a person in that video.")
+                raise HTTPException(422, "We could not see a person in that clip.")
             fps = (len(raw) - 1) / (raw[-1].seconds - raw[0].seconds)
             return measure(to_station_axes(raw, stature_cm=stature_cm), fps=fps)
         except NotImplementedError:

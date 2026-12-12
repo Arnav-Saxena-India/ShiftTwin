@@ -70,8 +70,8 @@ function Repeats() {
 
 const STEPS: { title: string; text: string; art: ReactNode }[] = [
   {
-    title: "Film one lift",
-    text: "Stand a phone to the side and record a single lift. No suit, no sensors, no markers.",
+    title: "Pick one lift",
+    text: "Take a short clip from a CCTV camera that can see the station. No suit, no sensors, no new cameras.",
     art: (
       <div className="relative h-full rounded-xl border-[5px] border-text bg-paper px-1">
         <StationDrawing

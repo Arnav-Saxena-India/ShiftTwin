@@ -8664,7 +8664,7 @@
   }
  ],
  "warnings": [
-  "Turn angle is uncertain: the camera was almost side-on. Please check it."
+  "Turn angle is uncertain because the camera looks down from high up. Please check it."
  ],
  "source": "sample"
 }

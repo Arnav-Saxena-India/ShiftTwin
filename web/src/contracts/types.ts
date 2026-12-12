@@ -444,8 +444,9 @@ export interface LayoutLimits3 {
   turn_deg?: Range | null;
 }
 /**
- * What one video says about a task. Load, rate and shift length are not
- * here because a camera cannot see them: the user types those in.
+ * What one CCTV clip says about a task. Load, rate and shift length are
+ * not here: a camera cannot weigh a box, and a short clip does not show a
+ * normal hour. The user types those in.
  *
  * This interface was referenced by `ShiftTwin`'s JSON-Schema
  * via the `definition` "VideoMeasurement".

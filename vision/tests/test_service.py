@@ -1,6 +1,7 @@
 import tempfile
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from shifttwin_contracts import VideoMeasurement
@@ -23,6 +24,12 @@ def test_answers_with_the_agreed_shape(monkeypatch):
     response = post("lift.mp4")
     assert response.status_code == 200
     VideoMeasurement.model_validate(response.json())
+
+
+@pytest.mark.parametrize("name", ["cam3.avi", "cam3.MKV", "cam3.mp4"])
+def test_takes_what_cctv_recorders_export(monkeypatch, name):
+    monkeypatch.setattr(service, "read_video", lambda path: [])
+    assert post(name).status_code == 422  # opened it, found nobody
 
 
 def test_refuses_other_files():

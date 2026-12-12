@@ -1,6 +1,6 @@
 # vision
 
-Turns one phone video into five station measurements. **Owner: Rishabh.**
+Turns one CCTV clip into five station measurements. **Owner: Rishabh.**
 
 ```bash
 pip install -e contracts -e "vision[dev,video]"
@@ -14,10 +14,22 @@ You can start without a video or MediaPipe. The tests use a synthetic lift.
 
 | # | File | What to write | Tests |
 |---|---|---|---|
-| 1 | `landmarks.py` | Video to MediaPipe Pose world landmarks | Try it on one of Veer's clips |
-| 2 | `body.py` | Scale to the worker's height, put the floor at 0, smooth the jitter | `test_body.py` |
+| 1 | `landmarks.py` | CCTV clip to MediaPipe Pose world landmarks | Try it on one of Veer's clips |
+| 2 | `body.py` | Level the body, scale it to the worker's height, put the floor at 0, smooth the jitter | `test_body.py` |
 | 3 | `lifts.py` | Find where each lift starts and ends | `test_measure.py` |
 | 4 | `measure.py` | Median over all lifts, with a confidence for each number | `test_measure.py` |
+
+## What CCTV changes
+
+- **The camera looks down.** MediaPipe's "up" follows the camera, so a person
+  standing straight looks like they are leaning. Use frames where the worker
+  stands upright to find which way is really up, then turn every frame to match.
+- **Other people walk through.** MediaPipe follows one person and may pick the
+  wrong one. Crop to the station first, then keep following the same worker.
+- **Frames are fewer and uneven.** Many systems record 15 a second or less. Use
+  each frame's time, never its number.
+- **The worker is small in the picture.** Crop before you run MediaPipe, not after.
+- **Wide lenses bend the edges.** Say so in `warnings` when the worker is near one.
 
 ## Notes that will save you time
 
@@ -30,7 +42,8 @@ You can start without a video or MediaPipe. The tests use a synthetic lift.
   answer, because the user checks every number before we use it.
 - **Don't estimate the load's weight.** A camera can't see it, so the user types
   it in.
-- **Never save the video.** `service.py` already deletes it. Keep it that way.
+- **Never save the footage.** `service.py` already deletes it. Keep it that way,
+  and never try to work out who someone is.
 
 ## Done when
 

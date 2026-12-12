@@ -1,4 +1,4 @@
-"""Video in, raw MediaPipe landmarks out. The only file that sees a video."""
+"""CCTV clip in, raw MediaPipe landmarks out. The only file that sees footage."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,6 +12,8 @@ class RawFrame:
 
 
 def read_video(path: Path, *, max_seconds: float = 40) -> list[RawFrame]:
-    """Import mediapipe and cv2 inside this function, so the rest of the module
+    """Follow the one worker doing the lifting, even if others walk past.
+
+    Import mediapipe and cv2 inside this function, so the rest of the module
     works on a machine that does not have them installed."""
     raise NotImplementedError

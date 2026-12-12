@@ -7,7 +7,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "ShiftTwin: fix the workstation, not the worker", template: "%s · ShiftTwin" },
   description:
-    "Film one lift. ShiftTwin repeats it over a whole shift on a digital twin, then finds the station layout that takes the load off the worker's back.",
+    "Take one lift from your CCTV. ShiftTwin repeats it over a whole shift on a digital twin, then finds the station layout that takes the load off the worker's back.",
 };
 
 export const viewport: Viewport = { themeColor: "#171611" };

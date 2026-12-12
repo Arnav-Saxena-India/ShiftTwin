@@ -6,3 +6,5 @@ claim,where we use it,source,link,status,note
 "Engineering controls rank above training and PPE","Slides 3 and 4","NIOSH hierarchy of controls",,to find,
 "A lifting index above 1.0 means raised risk","Slide 6","NIOSH Applications Manual 94-110",,to find,"Copy the exact wording"
 "How common work-related back pain is in India","Nowhere yet","",,to find,"An Indian figure next to the US one"
+"Intenseye scores REBA and RULA continuously on existing cameras","Pitch","Intenseye product page",https://www.intenseye.com/products/ergonomics,checked,"Read on 12 Dec 2026. Take a dated screenshot"
+"A commercial AI system misjudged lifting distances, which made lifts look safer than they were","Pitch, accuracy question","Virginia Tech, 2025",https://hdl.handle.net/10919/140049,checked,"Read the abstract. The side view was the most accurate. This is why the user checks every number"

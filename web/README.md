@@ -13,7 +13,7 @@ npm run dev          # http://localhost:3000
 |---|---|
 | `/` | What ShiftTwin is, with a live 3D station |
 | `/stations` | Every station, hardest on the back first |
-| `/stations/new` | Film or type in a lift, check the numbers, save |
+| `/stations/new` | Add a CCTV clip or type in a lift, check the numbers, save |
 | `/stations/[id]` | The studio: replay, scores, site limits, trade-offs, the fix |
 | `/stations/[id]/report` | One page to print for a safety manager |
 | `/method` | The equations, their limits and the sources |

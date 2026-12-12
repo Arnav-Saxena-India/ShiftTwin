@@ -2,16 +2,16 @@
 
 **Fix the workstation, not the worker.**
 
-Film one lift. ShiftTwin replays it across a whole shift, searches thousands of
-station layouts, and tells you what to move. One change helps everyone who uses
-that station.
+Take one lift from the CCTV you already have. ShiftTwin replays it across a whole
+shift, searches thousands of station layouts, and tells you what to move. One
+change helps everyone who uses that station.
 
 ![The home page: a worker bends to a low bin while the shift clock runs](docs/images/home.jpg)
 
 Team T37 · HealthTech Buildathon · Track 04, Catching Injuries Before They Happen
 
 ```text
- phone video ─▶ vision ─▶ engine ─▶ advisor ─▶ web
+  CCTV clip  ─▶ vision ─▶ engine ─▶ advisor ─▶ web
                measures   scores and  explains   shows the shift
                the lift   searches    the fix    before and after
                      └──── api joins them and stores stations ────┘
@@ -22,12 +22,12 @@ Team T37 · HealthTech Buildathon · Track 04, Catching Injuries Before They Hap
 | Folder | What it does | Owner |
 |---|---|---|
 | [`engine/`](engine) | Scores a station with NIOSH, REBA and LiFFT, then searches for a better layout | Prayag |
-| [`vision/`](vision) | Turns a phone video into station measurements | Rishabh |
+| [`vision/`](vision) | Turns a CCTV clip into station measurements | Rishabh |
 | [`advisor/`](advisor) | Reads site limits in plain language and explains the fix | Arnab |
 | [`web/`](web) | The website, the 3D replay and the report | Prayag |
 | [`api/`](api) | Stores stations and joins the modules | Arnab |
 | [`contracts/`](contracts) | The data shapes everyone shares | Prayag |
-| [`docs/`](docs) | Deck, research, filming, validation and pitch | Veer |
+| [`docs/`](docs) | Deck, research, test clips, validation and pitch | Veer |
 
 **New here?** Read [TEAM.md](TEAM.md) for your tasks, then
 [CONTRIBUTING.md](CONTRIBUTING.md) to set up your fork.
@@ -66,6 +66,7 @@ sample stations.
 - LiFFT risk is the chance that a *job* would be classed as high-risk. It is not
   the chance that a person gets hurt.
 - The language model never calculates a score. Every number comes from a formula.
+- We keep joint positions, never the footage. Nobody is identified or ranked.
 - ShiftTwin helps a safety team decide. It does not replace an ergonomist.
 
 Parts of the website are adapted from an earlier project. See

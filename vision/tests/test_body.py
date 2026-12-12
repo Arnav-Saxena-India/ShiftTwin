@@ -23,20 +23,17 @@ PAIRS = {
 }
 
 
-def standing(scale=1.0, yaw=0.0):
+def standing(scale=1.0, yaw=0.0, looking_down=0.0):
     points = [(0.0, -0.68, -0.08, 0.95)] * 33
     for (left, right), (half_width, y) in PAIRS.items():
         depth = -0.12 if left == 31 else 0.0  # toes point at the camera
         points[left] = (half_width, y, depth, 0.95)
         points[right] = (-half_width, y, depth, 0.95)
     cos, sin = math.cos(yaw), math.sin(yaw)
-    return RawFrame(
-        seconds=0,
-        landmarks=[
-            (scale * (x * cos + z * sin), scale * y, scale * (z * cos - x * sin), v)
-            for x, y, z, v in points
-        ],
-    )
+    points = [(x * cos + z * sin, y, z * cos - x * sin, v) for x, y, z, v in points]
+    cos, sin = math.cos(looking_down), math.sin(looking_down)
+    points = [(x, y * cos - z * sin, y * sin + z * cos, v) for x, y, z, v in points]
+    return RawFrame(seconds=0, landmarks=[(scale * x, scale * y, scale * z, v) for x, y, z, v in points])
 
 
 @pytest.mark.parametrize("scale", [0.8, 1.0, 1.3])
@@ -58,6 +55,14 @@ def test_camera_angle_does_not_change_the_body():
     side = to_station_axes([standing(yaw=1.2)] * 10, stature_cm=170)[5].joints
     for joint in (Joint.SHOULDER_L, Joint.KNEE_R, Joint.HAND_L):
         assert side[joint] == pytest.approx(front[joint], abs=0.03)
+
+
+def test_a_high_camera_does_not_tilt_the_body():
+    """CCTV looks down at people. They are still standing up straight."""
+    level = to_station_axes([standing()] * 10, stature_cm=170)[5].joints
+    high = to_station_axes([standing(looking_down=0.5)] * 10, stature_cm=170)[5].joints
+    for joint in (Joint.SHOULDER_L, Joint.KNEE_R, Joint.HAND_L):
+        assert high[joint] == pytest.approx(level[joint], abs=0.05)
 
 
 def test_every_joint_is_filled_in():

@@ -133,7 +133,10 @@ export default function Method() {
             The body in the twin has average proportions for its height. Pregnancy, injury and
             disability all change what is safe, and it doesn&apos;t know about them.
           </li>
-          <li>One camera from the side is good at heights and reach, and poor at twist.</li>
+          <li>
+            CCTV looks down from high up. That makes every measurement less certain, and twist most of
+            all, so check the numbers with a tape measure.
+          </li>
           <li>The change between two layouts means more than either score alone.</li>
         </ul>
       </Block>

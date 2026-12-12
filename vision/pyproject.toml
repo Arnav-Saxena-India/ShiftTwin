@@ -1,7 +1,7 @@
 [project]
 name = "shifttwin-vision"
 version = "0.1.0"
-description = "Turns one phone video into station measurements"
+description = "Turns one CCTV clip into station measurements"
 requires-python = ">=3.11"
 dependencies = ["shifttwin-contracts", "fastapi>=0.115", "uvicorn>=0.30", "numpy>=2", "python-multipart>=0.0.9"]
 

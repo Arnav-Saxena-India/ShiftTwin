@@ -1124,7 +1124,7 @@
     },
     "VideoMeasurement": {
       "additionalProperties": false,
-      "description": "What one video says about a task. Load, rate and shift length are not\nhere because a camera cannot see them: the user types those in.",
+      "description": "What one CCTV clip says about a task. Load, rate and shift length are\nnot here: a camera cannot weigh a box, and a short clip does not show a\nnormal hour. The user types those in.",
       "properties": {
         "pick_height_cm": {
           "$ref": "#/$defs/Measured"

@@ -7,7 +7,7 @@ Two of these jobs unblock other people, so they come first.
 | # | Job | Where | Done when |
 |---|---|---|---|
 | 1 | **Update the deck** | `deck-fixes.md`, sent to you privately | Every fix on the list is done |
-| 2 | **Film 6 lifts and measure them** | [field/filming.md](field/filming.md) | Clips are on the shared drive and `measurements.csv` is full. Rishabh needs this. |
+| 2 | **Record 6 lifts on CCTV and measure them** | [field/cctv-clips.md](field/cctv-clips.md) | Clips are on the shared drive and `measurements.csv` is full. Rishabh needs this. |
 | 3 | **Find real body sizes** | [research/body-sizes.md](research/body-sizes.md) | Three heights and weights with a source. Prayag needs this. |
 | 4 | Back up every claim | [research/claims.csv](research/claims.csv) | Every row says `checked` |
 | 5 | Finish the competitor check | [research/competitors.md](research/competitors.md) | We can say what is new in one true sentence |

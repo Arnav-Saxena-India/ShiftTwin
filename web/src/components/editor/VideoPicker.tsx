@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 
 const MAX_MB = 80;
 
-/** Sends one video off to be measured. The numbers it finds are a starting
+/** Sends one CCTV clip off to be measured. The numbers it finds are a starting
     point that the user checks, never a final answer. */
 export function VideoPicker({
   onMeasured,
@@ -27,12 +27,12 @@ export function VideoPicker({
   const send = async (file: File | undefined) => {
     if (!file || busy) return;
     setFound(null);
-    if (!/\.(mp4|mov|webm)$/i.test(file.name))
-      return setProblem("Please choose an MP4, MOV or WebM video.");
+    if (!/\.(mp4|avi|mkv|mov|webm)$/i.test(file.name))
+      return setProblem("Please choose an MP4, AVI, MKV, MOV or WebM clip.");
     if (file.size > MAX_MB * 1024 * 1024)
-      return setProblem(`That video is over ${MAX_MB} MB. One lift is enough, so try trimming it.`);
+      return setProblem(`That clip is over ${MAX_MB} MB. One lift is enough, so try trimming it.`);
     if (!(stature >= 120 && stature <= 220))
-      return setProblem("Enter the worker's height first. It sets the scale of the video.");
+      return setProblem("Enter the worker's height first. It sets the scale of the clip.");
     setProblem(null);
     setBusy(file.name);
     try {
@@ -50,7 +50,7 @@ export function VideoPicker({
     <div className="space-y-4">
       <div className="max-w-52">
         <NumberField
-          label="Height of the person filmed"
+          label="Height of the worker in the clip"
           unit="cm"
           min={120}
           max={220}
@@ -79,7 +79,7 @@ export function VideoPicker({
         <input
           id={id}
           type="file"
-          accept="video/mp4,video/quicktime,video/webm"
+          accept="video/mp4,video/quicktime,video/webm,.avi,.mkv"
           className="sr-only"
           disabled={!!busy}
           onChange={(e) => {
@@ -88,9 +88,9 @@ export function VideoPicker({
           }}
         />
         <Video className="mb-1 size-6 text-text-dim" />
-        <span className="font-medium">{busy ? "Measuring the lift…" : "Choose a video, or drop it here"}</span>
+        <span className="font-medium">{busy ? "Measuring the lift…" : "Choose a CCTV clip, or drop it here"}</span>
         <span className="text-sm text-text-dim">
-          {busy ?? "One lift, filmed from the side, with the whole body in view"}
+          {busy ?? "One worker lifting, with the whole body and the floor in view"}
         </span>
       </label>
       <div role="status" className="text-sm empty:hidden">
@@ -99,7 +99,7 @@ export function VideoPicker({
           <div className="space-y-2">
             {found.source === "sample" ? (
               <p className="flex flex-wrap items-center gap-2">
-                <SampleBadge /> Video measuring isn&apos;t finished yet, so these are example
+                <SampleBadge /> CCTV measuring isn&apos;t finished yet, so these are example
                 numbers and not yours. Please type in your own below.
               </p>
             ) : (
@@ -118,7 +118,7 @@ export function VideoPicker({
         )}
       </div>
       <p className="text-sm text-text-dim">
-        Ask before you film anyone. The video is measured and then deleted.
+        Make sure the worker knows and agrees. The clip is measured and then deleted.
       </p>
     </div>
   );
