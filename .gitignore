@@ -28,6 +28,9 @@ datasets/
 *.mp4
 *.mov
 *.webm
+*.avi
+*.mkv
+*.dav
 *.pptx
 
 # editors and OS
