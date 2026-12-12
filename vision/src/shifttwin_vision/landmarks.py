@@ -11,6 +11,8 @@ class RawFrame:
     seconds: float
     # 33 MediaPipe world landmarks: (x, y, z, visibility), metres, hip-centred
     landmarks: list[tuple[float, float, float, float]]
+    # The worker touches the picture's border, where wide lenses bend it
+    near_edge: bool = False
 
 
 # The model is not in git (.gitignore has *.task). It downloads once, on first use.
@@ -23,6 +25,7 @@ MODEL_PATH = Path(
 )
 FIND_SECONDS = 5  # how long to look for the worker before giving up
 MARGIN = 0.75  # the crop reaches this many body heights beyond the worker on each side
+EDGE = 0.05  # this close to the picture's border counts as near the edge
 
 Box = tuple[float, float, float, float]  # left, top, right, bottom as fractions of the picture
 
@@ -44,6 +47,17 @@ def _inside(box: Box, crop: Box) -> Box:
     left, top, right, bottom = crop
     w, h = right - left, bottom - top
     return (box[0] - left) / w, (box[1] - top) / h, (box[2] - left) / w, (box[3] - top) / h
+
+
+def _outside(box: Box, crop: Box) -> Box:
+    """A box in crop fractions, as whole-picture fractions again."""
+    left, top, right, bottom = crop
+    w, h = right - left, bottom - top
+    return left + box[0] * w, top + box[1] * h, left + box[2] * w, top + box[3] * h
+
+
+def _near_edge(box: Box) -> bool:
+    return min(box[0], box[1], 1 - box[2], 1 - box[3]) < EDGE
 
 
 def _nearest(boxes: list[Box], previous: Box) -> int:
@@ -138,5 +152,6 @@ def read_video(path: Path, *, max_seconds: float = 40) -> list[RawFrame]:
             frames.append(RawFrame(
                 seconds=ms / 1000,
                 landmarks=[(p.x, p.y, p.z, p.visibility or 0.0) for p in result.pose_world_landmarks[i]],
+                near_edge=_near_edge(_outside(previous, crop)),
             ))
     return frames

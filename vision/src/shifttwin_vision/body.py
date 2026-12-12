@@ -43,15 +43,23 @@ def _rotation_onto(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.eye(3) + k + k @ k / (1 + c)
 
 
+def _up(xyz: np.ndarray) -> np.ndarray:
+    """The real up, as a unit vector: the upright worker's ankles-to-shoulders."""
+    up = (_mid(xyz, SHOULDERS) - _mid(xyz, ANKLES))[_upright(xyz)].mean(axis=0)
+    return up / np.linalg.norm(up)
+
+
 def _level(xyz: np.ndarray) -> np.ndarray:
     """Turn the whole clip so the upright worker's ankles-to-shoulders points up.
 
     One rotation for every frame: the camera doesn't move, and a forward bend
     during a lift is real posture the engine has to score."""
-    upright = _upright(xyz)
-    up = (_mid(xyz, SHOULDERS) - _mid(xyz, ANKLES))[upright].mean(axis=0)
-    rotation = _rotation_onto(up / np.linalg.norm(up), np.array([0.0, 1.0, 0.0]))
-    return xyz @ rotation.T
+    return xyz @ _rotation_onto(_up(xyz), np.array([0.0, 1.0, 0.0])).T
+
+
+def camera_tilt_deg(frames: list[RawFrame]) -> float:
+    """How far the camera looks down (or up): the angle between its up and the real one."""
+    return float(np.degrees(np.arccos(np.clip(_up(_to_arrays(frames)[1])[1], -1, 1))))
 
 
 def _face_forward(xyz: np.ndarray) -> np.ndarray:

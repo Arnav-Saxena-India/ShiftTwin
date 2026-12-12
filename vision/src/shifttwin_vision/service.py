@@ -13,7 +13,7 @@ from shifttwin_contracts import VideoMeasurement, sample
 
 from .body import to_station_axes
 from .landmarks import read_video
-from .measure import measure
+from .measure import measure, with_camera_checks
 
 MAX_BYTES = 30 * 1024 * 1024  # Cloud Run refuses anything over 32 MB
 # CCTV recorders often export AVI or MKV
@@ -44,7 +44,8 @@ def post_measure(
             if len(raw) < 2:
                 raise HTTPException(422, "We could not see a person in that clip.")
             fps = (len(raw) - 1) / (raw[-1].seconds - raw[0].seconds)
-            return measure(to_station_axes(raw, stature_cm=stature_cm), fps=fps)
+            found = measure(to_station_axes(raw, stature_cm=stature_cm), fps=fps)
+            return with_camera_checks(found, raw)
         except NotImplementedError:
             return sample(VideoMeasurement, "video_measurement")
 
