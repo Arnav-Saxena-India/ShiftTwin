@@ -23,6 +23,39 @@ The routes and the database already work. What is left:
 
 Please don't change how the website looks. Its design is final.
 
+## Put it online for about nothing
+
+| Part | Where | Cost |
+|---|---|---|
+| Database | [Neon](https://neon.com/pricing) | Free, no card |
+| API, engine and CCTV | [Google Cloud Run](https://cloud.google.com/run/pricing) | Free up to about 50 busy hours a month at this size. Needs a billing card. |
+| Website | [Vercel](https://vercel.com/docs/plans/hobby) | Free for non-commercial use |
+
+Do them in this order, because each one needs an address from the one before.
+
+**1. Neon.** Create a project in Singapore and copy its connection string. That is
+the `DATABASE_URL`. It contains a password, so never commit it.
+
+**2. Cloud Run.** Install the [gcloud tool](https://cloud.google.com/sdk/docs/install),
+then run this from the top of the repo:
+
+```bash
+gcloud run deploy shifttwin-api --source . --region asia-southeast1 \
+  --allow-unauthenticated --cpu 1 --memory 2Gi \
+  --min-instances 0 --max-instances 1 --concurrency 8 --timeout 300
+```
+
+In the console, open the service and add `DATABASE_URL` under Variables. Check that
+`/health` answers. Then set a budget alert, so a surprise can't get expensive.
+
+**3. Vercel.** Import the repo, set the root directory to `web`, and set
+`NEXT_PUBLIC_API_URL` to the Cloud Run address without a slash at the end.
+
+**4. Back in Cloud Run,** set `WEB_ORIGINS` to the Vercel address.
+
+After a quiet spell, the first request is slow while the container wakes up. On demo
+day, set the minimum instances to 1, then back to 0 afterwards.
+
 ## Settings
 
 Data goes to a local SQLite file. Set `DATABASE_URL` to use PostgreSQL, and
