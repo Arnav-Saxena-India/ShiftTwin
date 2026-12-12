@@ -88,7 +88,7 @@ const STEPS: { title: string; text: string; art: ReactNode }[] = [
   },
   {
     title: "Measure it",
-    text: "ShiftTwin finds the joints and works out heights, reach and twist. You type in the load and the rate, because a camera can't see those.",
+    text: "ShiftTwin finds the joints and works out heights, reach and twist. You type in the load and the rate, because a short clip doesn't show those.",
     art: <Joints />,
   },
   {

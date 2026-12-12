@@ -1,5 +1,6 @@
 import { Dumbbells } from "@/components/charts/Dumbbells";
 import type { Assessment, NioshPoint } from "@/contracts/types";
+import { harderEnd } from "@/lib/station";
 
 const NAMES: [keyof Omit<NioshPoint, "rwl_kg">, string][] = [
   ["hm", "Reach"],
@@ -10,13 +11,13 @@ const NAMES: [keyof Omit<NioshPoint, "rwl_kg">, string][] = [
   ["cm", "Grip"],
 ];
 
-const harderEnd = ({ niosh }: Assessment) =>
-  niosh.origin.rwl_kg <= niosh.destination.rwl_kg ? niosh.origin : niosh.destination;
-
-/** Which part of the lift costs the most, by the NIOSH equation. */
+/** Which part of the lift costs the most, by the NIOSH equation. Both sides show
+    the end that is harder today. Comparing two different ends would mix them up. */
 export function Factors({ before, after }: { before: Assessment; after: Assessment }) {
-  const b = harderEnd(before);
-  const a = harderEnd(after);
+  const end = harderEnd(before.layout, before);
+  const at = ({ niosh }: Assessment) => (end === "pick" ? niosh.origin : niosh.destination);
+  const b = at(before);
+  const a = at(after);
   return (
     <>
       <Dumbbells
@@ -30,8 +31,8 @@ export function Factors({ before, after }: { before: Assessment; after: Assessme
         }))}
       />
       <p className="mt-4 text-sm text-text-dim">
-        The equation starts at 23 kg and multiplies it by each of these. That leaves a recommended
-        weight of <b className="font-semibold text-text">{b.rwl_kg.toFixed(1)} kg</b> today and{" "}
+        This is the {end} point, the harder end today. The equation starts at 23 kg and multiplies it
+        by each of these. That leaves a recommended weight of <b className="font-semibold text-text">{b.rwl_kg.toFixed(1)} kg</b> today and{" "}
         <b className="font-semibold text-text">{a.rwl_kg.toFixed(1)} kg</b> after.
       </p>
     </>
