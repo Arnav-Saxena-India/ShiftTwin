@@ -141,7 +141,16 @@ def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFr
 
     MediaPipe has no l5s1, neck or hand joints. Derive them.
     """
+    if not frames:
+        raise ValueError("No body was found in the clip")
     seconds, xyz, visibility = _to_arrays(frames)
     xyz = _to_origin(_scale(_face_forward(_level(xyz)), stature_cm))
     joints = _joints(_smooth(seconds, xyz))
-    raise NotImplementedError  # step 8 still to come
+    return [
+        PoseFrame(
+            seconds=float(seconds[i]),
+            joints={joint: tuple(float(v) for v in at[i]) for joint, at in joints.items()},
+            visibility=float(np.clip(visibility[i].mean(), 0, 1)),
+        )
+        for i in range(len(frames))
+    ]
