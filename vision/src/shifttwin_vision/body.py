@@ -86,6 +86,14 @@ def _scale(xyz: np.ndarray, stature_cm: float) -> np.ndarray:
     return xyz * (SHOULDER_TO_STATURE * stature_cm / 100 / shoulders)
 
 
+def _to_origin(xyz: np.ndarray) -> np.ndarray:
+    """Floor at y = 0, and x = z = 0 midway between the upright worker's ankles.
+
+    One shift for the whole clip, so a step towards the pick still shows."""
+    ankles = np.median(_mid(xyz, ANKLES)[_upright(xyz)], axis=0)
+    return xyz - np.array([ankles[0], _floor(xyz), ankles[2]])
+
+
 def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFrame]:
     """Level the body first: a CCTV camera looks down, so its "up" is not ours.
     Then scale to the worker's real height, put the floor at y = 0 and the origin
@@ -94,5 +102,5 @@ def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFr
     MediaPipe has no l5s1, neck or hand joints. Derive them.
     """
     seconds, xyz, visibility = _to_arrays(frames)
-    xyz = _scale(_face_forward(_level(xyz)), stature_cm)
-    raise NotImplementedError  # steps 5-8 still to come
+    xyz = _to_origin(_scale(_face_forward(_level(xyz)), stature_cm))
+    raise NotImplementedError  # steps 6-8 still to come
