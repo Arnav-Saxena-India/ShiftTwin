@@ -20,6 +20,9 @@ npm run dev          # http://localhost:3000
 
 ## Rules
 
+- **The design is final.** Keep the pages, colours, 3D stage, opening sequence and
+  animations as they are in commit `deb5907`. Fix bugs and connect live data
+  without changing how the site looks or moves. Ask Prayag before anything else.
 - Anything with `"source": "sample"` shows a "Sample data" badge.
 - A result that belongs to a different layout is never shown. The station page
   says it hasn't been scored instead.

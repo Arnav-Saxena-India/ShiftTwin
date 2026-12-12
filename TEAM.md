@@ -19,6 +19,9 @@ because unfinished parts answer with sample data.
 3. **Changing a contract needs a message to the group first.** It affects
    everyone, so Prayag makes the change.
 
+The website's design is final. Your live results will show up in it without any
+changes to `web/`.
+
 ## Order of work
 
 Everyone works on the same step at the same time.
