@@ -10,39 +10,60 @@ pytest engine
 uvicorn shifttwin_engine.service:app --port 8101 --reload   # localhost:8101/docs
 ```
 
-## Tasks, in order
+```python
+from shifttwin_engine import assess, optimise, replay
+```
 
-Each function has a stub and its tests already. Write the function until its
-tests pass.
+## How it works
 
-| # | File | What to write | Tests |
-|---|---|---|---|
-| 1 | `lifft.py` | Three short equations, given in the file. Start here. | `test_lifft.py` |
-| 2 | `niosh.py` | Six multipliers and the lifting index | `test_niosh.py` |
-| 3 | `reba.py` | The REBA lookup tables, and angles from joints | `test_body.py` |
-| 4 | `posture.py` | How a body stands to reach a point | `test_body.py` |
-| 5 | `score.py`, `replay.py` | Combine 1 to 4 for every body size | `test_search.py` |
-| 6 | `optimise.py` | Search layouts with Optuna | `test_search.py` |
+| File | What it does |
+|---|---|
+| `posture.py` | Predicts how a person of any height stands to reach a point |
+| `niosh.py` | The NIOSH lifting index at both ends of the lift |
+| `lifft.py` | Daily back damage, and the risk that goes with it |
+| `reba.py` | The REBA posture score, read off the body's joints |
+| `score.py` | Puts those together for every body size |
+| `simulation.py`, `replay.py` | Steps through the shift and finds when the limit is passed |
+| `optimise.py` | Searches layouts for the smallest move that is enough |
+| `examples.py` | Rebuilds `contracts/examples` after a change to any score |
 
-## Notes that will save you time
+**Posture** is what makes an untried layout possible to score. Move the bin, and
+the body has to move with it. The model tries every mix of trunk and knee bend,
+keeps the person balanced on their feet, and picks the least awkward pose that
+reaches.
 
-- **Posture is the hard one.** Treat the body as a side-view chain: shank, thigh,
-  trunk, upper arm, forearm. Try a grid of trunk and knee bends, solve the arm as
-  a two-bone reach, and keep the least awkward pose that reaches and stays
-  balanced. Segment lengths as a share of height are in Drillis and Contini (1966).
+**The search** weighs back damage against how much has to move. It recommends the
+smallest move that brings the lifting index to 1.0 or less and LiFFT risk to 50%
+or less. Nobody's back load may rise, and nobody may end up in a high-risk
+posture. If no layout gets there, it recommends the one that comes closest.
+
+## Rules to keep
+
+- **Score the worst-off worker,** not the average one.
+- **A shift of equal lifts adds up in a straight line.** Don't bend the curve to
+  make it look dramatic.
+- **If something breaks, raise an error.** Never replace a bad value with 0,
+  because 0 looks safe.
 - **NIOSH and LiFFT measure different distances.** NIOSH measures from the
   ankles. LiFFT measures from the lower spine, which moves back as a person bends.
-- **Score the worst-off worker**, not the average one. A bin set for a tall
-  person can hurt a short one.
-- **A shift of equal lifts adds up in a straight line.** That is correct. Don't
-  bend the curve to make it look dramatic.
-- **If a solver fails, raise an error.** Don't replace a bad value with 0.
 
-## Done when
+## What has been checked
 
-- No test in `engine/` is `xfailed` or `failed`.
-- `optimise` tests 3,000 layouts in under 5 seconds on a laptop.
-- Results say `"source": "engine"`.
+- LiFFT matches the worked example and table in Zelik et al. (2022).
+- The NIOSH and REBA tables match published copies, cell by cell.
+- The search takes about 2 seconds for 3,000 layouts on a laptop.
+- We compared it with brute force on the three sample stations, from 3.5 to 216
+  million layouts each. On two, it came within 2% of the least possible effort.
+  On the third, the only cheaper layout put a worker in a high-risk posture.
+
+## What has not
+
+- **Postures have not been compared with real people.** How awkward each joint
+  feels is our own choice. The six CCTV clips are the first chance to check it.
+- **How much work it is to move something** is also our own scale. It isn't money
+  or time.
+- REBA leaves out side bending, raised shoulders and supported arms.
+- NIOSH doesn't cover shifts over 8 hours, so those get no lifting index.
 
 ## References
 
@@ -52,3 +73,5 @@ tests pass.
 - Gallagher et al. (2017), LiFFT, doi:10.1016/j.apergo.2017.04.016
 - Zelik et al. (2022), doi:10.1016/j.apergo.2021.103619, the source of the LiFFT
   equations and test values used here
+- Drillis and Contini (1966) for segment lengths, and Dempster (1955) for segment
+  masses

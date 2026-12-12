@@ -30,9 +30,10 @@ task = sample(LiftTask, "lift_task")
 
 ## About the examples
 
-Scores use the published NIOSH, REBA and LiFFT equations. Postures come from a
-simplified body model, so the engine's numbers will differ a little. The body sizes
-are placeholders until Veer finds a source.
+The stations are made up, and their scores come from the real engine. After a
+change to the engine, rebuild them with `python -m shifttwin_engine.examples`,
+then run `npm run contracts` in `web/`. The body sizes are placeholders until Veer
+finds a source.
 
 After editing `models.py`, run:
 
