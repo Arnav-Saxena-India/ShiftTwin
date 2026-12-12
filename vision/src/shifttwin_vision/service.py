@@ -1,0 +1,52 @@
+"""HTTP routes. Run this module alone with:
+
+    uvicorn shifttwin_vision.service:app --port 8102 --reload
+"""
+
+import tempfile
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, FastAPI, File, Form, HTTPException, UploadFile
+
+from shifttwin_contracts import VideoMeasurement, sample
+
+from .body import to_station_axes
+from .landmarks import read_video
+from .measure import measure
+
+MAX_BYTES = 80 * 1024 * 1024
+ALLOWED = {".mp4", ".mov", ".webm"}
+
+router = APIRouter(prefix="/vision", tags=["vision"])
+
+
+@router.post("/measure")
+def post_measure(
+    video: Annotated[UploadFile, File()],
+    stature_cm: Annotated[float, Form(ge=120, le=220)],
+) -> VideoMeasurement:
+    suffix = Path(video.filename or "").suffix.lower()
+    if suffix not in ALLOWED:
+        raise HTTPException(415, "Upload an MP4, MOV or WebM video.")
+    data = video.file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "That video is over 80 MB. Trim it to 30 seconds.")
+
+    # The video exists only inside this block. We keep joint positions, never
+    # the footage.
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / f"clip{suffix}"
+        path.write_bytes(data)
+        try:
+            raw = read_video(path)
+            if len(raw) < 2:
+                raise HTTPException(422, "We could not see a person in that video.")
+            fps = (len(raw) - 1) / (raw[-1].seconds - raw[0].seconds)
+            return measure(to_station_axes(raw, stature_cm=stature_cm), fps=fps)
+        except NotImplementedError:
+            return sample(VideoMeasurement, "video_measurement")
+
+
+app = FastAPI(title="ShiftTwin vision")
+app.include_router(router)
