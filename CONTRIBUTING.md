@@ -16,8 +16,8 @@ git remote add upstream https://github.com/prayag-1771/ShiftTwin.git
 ```bash
 python -m venv .venv
 source .venv/bin/activate                        # Windows: .venv\Scripts\activate
-pip install -e contracts -e "engine[dev]"        # Rishabh
-pip install -e contracts -e "vision[dev,video]" -e "advisor[dev]"   # Arnab
+pip install -e contracts -e "vision[dev,video]"                          # Rishabh
+pip install -e contracts -e engine -e vision -e "advisor[dev]" -e "api[dev]"   # Arnab
 ```
 
 Veer doesn't need Python. Editing on the GitHub website is fine.
@@ -27,12 +27,12 @@ Veer doesn't need Python. Editing on the GitHub website is fine.
 ```bash
 git checkout main
 git pull upstream main                # get everyone's latest work
-git checkout -b engine/lifft          # folder/what-you-are-doing
+git checkout -b vision/find-lifts     # folder/what-you-are-doing
 # ...work, then...
-pytest engine                         # use your own folder name
-git add engine
-git commit -m "Add LiFFT damage and risk"
-git push -u origin engine/lifft
+pytest vision                         # use your own folder name
+git add vision
+git commit -m "Find where each lift starts and ends"
+git push -u origin vision/find-lifts
 ```
 
 Open a pull request into `prayag-1771/ShiftTwin` `main`. Keep it small: one

@@ -1,6 +1,6 @@
 # engine
 
-Scores a lifting station and finds a better layout. **Owner: Rishabh.**
+Scores a lifting station and finds a better layout. **Owner: Prayag.**
 
 This is the heart of ShiftTwin. Every number on screen comes from here.
 

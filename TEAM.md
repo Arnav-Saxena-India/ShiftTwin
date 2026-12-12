@@ -5,10 +5,13 @@ because unfinished parts answer with sample data.
 
 | Person | Area | Folders | Start here |
 |---|---|---|---|
-| **Rishabh** | Calculations and search | `engine/` | [engine/README.md](engine/README.md) |
-| **Arnab** | Video and language AI | `vision/`, `advisor/` | [vision/README.md](vision/README.md), [advisor/README.md](advisor/README.md) |
-| **Prayag** | Website, API, integration | `web/`, `api/`, `contracts/` | [web/README.md](web/README.md) |
+| **Prayag** | The digital twin: scoring, shift replay and layout search. Also the website. | `engine/`, `contracts/`, `web/` | [engine/README.md](engine/README.md) |
+| **Rishabh** | Computer vision: from phone video to measurements | `vision/` | [vision/README.md](vision/README.md) |
+| **Arnab** | Language AI, the API and putting it all online | `advisor/`, `api/` | [advisor/README.md](advisor/README.md), [api/README.md](api/README.md) |
 | **Veer** | Everything that isn't code | `docs/` | [docs/README.md](docs/README.md) |
+
+The website is already built, and the API already runs. What is left there is
+small: Arnab's tasks are in the API's README.
 
 ## Three rules
 
@@ -26,12 +29,12 @@ changes to `web/`.
 
 Everyone works on the same step at the same time.
 
-| Step | Rishabh | Arnab | Prayag | Veer |
+| Step | Prayag | Rishabh | Arnab | Veer |
 |---|---|---|---|---|
-| **1. Basics** | LiFFT and NIOSH | Read a video, scale the body | Site, station pages, 3D scene | Update the deck, film 6 clips |
-| **2. Core** | Posture and REBA | Find lifts, measure the station | Studio: replay, charts, trade-offs | Tape-measure results, competitor check |
-| **3. Join** | Optimiser | Limits and explanations | Connect live modules, deploy | Ergonomist check, demo script |
-| **4. Polish** | Speed, edge cases | Fine-tune on Adaption | Report, phone layout | Rehearse, record a backup demo |
+| **1. Basics** | LiFFT and NIOSH | Read a video, scale the body | Turn site limits into ranges | Update the deck, film 6 clips |
+| **2. Core** | Posture, REBA, replay | Find lifts, measure the station | Explain the fix in English | Tape-measure results, competitor check |
+| **3. Join** | Layout search, live scores on the site | Confidence and warnings, test on 6 clips | Put the API and site online | Ergonomist check, demo script |
+| **4. Polish** | Speed, edge cases | Awkward videos: dark, shaky, cut off | Hindi, fine-tune on Adaption | Rehearse, record a backup demo |
 
 At the end of each step, everyone opens a pull request and we run the whole app
 together once.
@@ -43,16 +46,16 @@ angle from video. Never cut the replay or the optimiser. They are the demo.
 
 | From | To | What | Until it arrives |
 |---|---|---|---|
-| Veer | Arnab | 6 filmed clips with tape-measure numbers | Use the synthetic lift in the tests |
-| Veer | Rishabh | Body sizes with a source | Use `contracts/examples/population.json` |
-| Arnab | Rishabh | Measured layouts | Use `contracts/examples/lift_task.json` |
-| Rishabh | Prayag | Live scores and layouts | Use sample data from the API |
-| Prayag | Veer | Screenshots and a live link | Use the deck mockup |
+| Veer | Rishabh | 6 filmed clips with tape-measure numbers | Use the synthetic lift in the tests |
+| Veer | Prayag | Body sizes with a source | Use `contracts/examples/population.json` |
+| Rishabh | Prayag | Measured layouts | Use `contracts/examples/lift_task.json` |
+| Prayag | Arnab | Real results to explain | Use `contracts/examples/optimise_result.json` |
+| Arnab | Veer | A live link | Run the site locally |
 
 ## Decisions still open
 
 | Question | Who decides | Current default |
 |---|---|---|
-| What counts as "too much" in one shift? | Rishabh and Veer | 50% LiFFT risk |
+| What counts as "too much" in one shift? | Prayag and Veer | 50% LiFFT risk |
 | Which three body sizes do we design for? | Veer | 150, 164 and 180 cm. Placeholders with no source yet. |
 | What does the fine-tuned model do? | Arnab and Prayag | Turns site limits into ranges and explains the fix. Ranking stays with the optimiser. |

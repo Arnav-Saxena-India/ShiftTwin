@@ -1,6 +1,6 @@
 # vision
 
-Turns one phone video into five station measurements. **Owner: Arnab.**
+Turns one phone video into five station measurements. **Owner: Rishabh.**
 
 ```bash
 pip install -e contracts -e "vision[dev,video]"

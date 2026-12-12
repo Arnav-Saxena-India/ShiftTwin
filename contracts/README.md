@@ -31,7 +31,7 @@ task = sample(LiftTask, "lift_task")
 ## About the examples
 
 Scores use the published NIOSH, REBA and LiFFT equations. Postures come from a
-simplified body model, so Rishabh's numbers will differ a little. The body sizes
+simplified body model, so the engine's numbers will differ a little. The body sizes
 are placeholders until Veer finds a source.
 
 After editing `models.py`, run:

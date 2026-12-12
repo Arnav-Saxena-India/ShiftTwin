@@ -21,11 +21,11 @@ Team T37 · HealthTech Buildathon · Track 04, Catching Injuries Before They Hap
 
 | Folder | What it does | Owner |
 |---|---|---|
-| [`engine/`](engine) | Scores a station with NIOSH, REBA and LiFFT, then searches for a better layout | Rishabh |
-| [`vision/`](vision) | Turns a phone video into station measurements | Arnab |
+| [`engine/`](engine) | Scores a station with NIOSH, REBA and LiFFT, then searches for a better layout | Prayag |
+| [`vision/`](vision) | Turns a phone video into station measurements | Rishabh |
 | [`advisor/`](advisor) | Reads site limits in plain language and explains the fix | Arnab |
 | [`web/`](web) | The website, the 3D replay and the report | Prayag |
-| [`api/`](api) | Stores stations and joins the modules | Prayag |
+| [`api/`](api) | Stores stations and joins the modules | Arnab |
 | [`contracts/`](contracts) | The data shapes everyone shares | Prayag |
 | [`docs/`](docs) | Deck, research, filming, validation and pitch | Veer |
 
