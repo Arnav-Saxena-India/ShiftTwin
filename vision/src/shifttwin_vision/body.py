@@ -68,6 +68,24 @@ def _face_forward(xyz: np.ndarray) -> np.ndarray:
     return xyz @ rotation.T
 
 
+FEET = (29, 30, 31, 32)  # heels and toes
+SHOULDER_TO_STATURE = 0.818  # shoulder height / standing height, adult average
+
+
+def _floor(xyz: np.ndarray) -> float:
+    """Floor height: the median lowest heel or toe over the upright frames."""
+    return float(np.median(xyz[:, FEET, 1].min(axis=1)[_upright(xyz)]))
+
+
+def _scale(xyz: np.ndarray, stature_cm: float) -> np.ndarray:
+    """MediaPipe is only roughly in metres. Scale so the upright shoulders sit at
+    the height they would on a worker of the height the user typed in."""
+    shoulders = float(np.median(_mid(xyz, SHOULDERS)[_upright(xyz), 1])) - _floor(xyz)
+    if shoulders <= 0:
+        raise ValueError("Shoulders are not above the feet: the pose is unusable")
+    return xyz * (SHOULDER_TO_STATURE * stature_cm / 100 / shoulders)
+
+
 def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFrame]:
     """Level the body first: a CCTV camera looks down, so its "up" is not ours.
     Then scale to the worker's real height, put the floor at y = 0 and the origin
@@ -76,5 +94,5 @@ def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFr
     MediaPipe has no l5s1, neck or hand joints. Derive them.
     """
     seconds, xyz, visibility = _to_arrays(frames)
-    xyz = _face_forward(_level(xyz))
-    raise NotImplementedError  # steps 4-8 still to come
+    xyz = _scale(_face_forward(_level(xyz)), stature_cm)
+    raise NotImplementedError  # steps 5-8 still to come
