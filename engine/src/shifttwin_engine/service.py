@@ -2,11 +2,13 @@
 
     uvicorn shifttwin_engine.service:app --port 8101 --reload
 
-Until a function is written, its route answers with sample data marked
-"source": "sample", so the website can be built at the same time.
+A station that nobody can work at gets a 422 and a sentence saying why.
 """
 
-from fastapi import APIRouter, FastAPI
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from fastapi import APIRouter, FastAPI, HTTPException
 
 from shifttwin_contracts import (
     Assessment,
@@ -14,38 +16,40 @@ from shifttwin_contracts import (
     OptimiseRequest,
     OptimiseResult,
     ShiftReplay,
-    sample,
 )
 
-from .optimise import optimise
+from .optimise import NoLayout, optimise
+from .posture import CannotReach
 from .replay import replay
 from .score import assess
 
 router = APIRouter(prefix="/engine", tags=["engine"])
 
 
+@contextmanager
+def explained() -> Iterator[None]:
+    try:
+        yield
+    except (CannotReach, NoLayout) as problem:
+        raise HTTPException(422, str(problem)) from problem
+
+
 @router.post("/assess")
 def post_assess(request: AssessRequest) -> Assessment:
-    try:
+    with explained():
         return assess(request.task, request.population)
-    except NotImplementedError:
-        return sample(Assessment, "assessment")
 
 
 @router.post("/replay")
 def post_replay(request: AssessRequest) -> ShiftReplay:
-    try:
+    with explained():
         return replay(request.task, request.population)
-    except NotImplementedError:
-        return sample(ShiftReplay, "shift_replay")
 
 
 @router.post("/optimise")
 def post_optimise(request: OptimiseRequest) -> OptimiseResult:
-    try:
+    with explained():
         return optimise(request)
-    except NotImplementedError:
-        return sample(OptimiseResult, "optimise_result")
 
 
 app = FastAPI(title="ShiftTwin engine")

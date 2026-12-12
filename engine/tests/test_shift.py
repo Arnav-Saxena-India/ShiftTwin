@@ -1,10 +1,9 @@
-import numpy as np
 import pytest
 
 from shifttwin_contracts import Layout
 from shifttwin_engine import assess, replay
 from shifttwin_engine.lifft import damage, limit_damage
-from shifttwin_engine.score import GRAVITY, damages
+from shifttwin_engine.score import GRAVITY, Bench
 from shifttwin_engine.simulation import start
 
 
@@ -20,14 +19,12 @@ def test_the_moment_is_load_times_lever_arm(task, population):
 
 def test_scoring_many_layouts_matches_scoring_one(task, population):
     layouts = [(35, 50, 80, 44, 60), (70, 30, 80, 30, 0), (100, 40, 25, 55, 75)]
-    columns = np.array(layouts, float).T
-    for worker in population:
-        together = damages(task, worker, (columns[1], columns[0]), (columns[3], columns[2]))
-        for layout, dose in zip(layouts, together):
-            moved = task.model_copy(
-                update={"layout": Layout(**dict(zip(Layout.model_fields, layout)))}
-            )
-            assert assess(moved, [worker]).workers[0].shift.damage == pytest.approx(dose, rel=0.01)
+    layouts = [Layout(**dict(zip(Layout.model_fields, row))) for row in layouts]
+    table = Bench(task, population).damages(layouts)
+    for layout, row in zip(layouts, table):
+        alone = assess(task.model_copy(update={"layout": layout}), population)
+        for person, dose in zip(alone.workers, row):
+            assert person.shift.damage == pytest.approx(dose, rel=0.01)
 
 
 def test_the_replay_crosses_the_limit_when_the_damage_does(task, population):
