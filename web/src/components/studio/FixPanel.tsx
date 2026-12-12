@@ -2,6 +2,7 @@
 
 import { Printer } from "lucide-react";
 import { useEffect, useState } from "react";
+import { StillHigh } from "@/components/StillHigh";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Segmented } from "@/components/ui/Segmented";
@@ -59,6 +60,8 @@ export function FixPanel({ station }: { station: Station }) {
           </li>
         ))}
       </ol>
+
+      <StillHigh result={result} className="mt-4" />
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-sans text-[15px] font-medium tracking-normal">In plain words</h3>

@@ -20,6 +20,7 @@ import {
 import { SampleBadge } from "./SampleBadge";
 import { StationDrawing } from "./StationDrawing";
 import { StationMessage } from "./StationMessage";
+import { StillHigh } from "./StillHigh";
 import { Button, ButtonLink } from "./ui/Button";
 
 /** One printed page for the person who signs off the change. */
@@ -139,6 +140,7 @@ function Sheet({ station, result }: { station: Station; result: OptimiseResult }
         head={["For the worst-off worker", "Today", "After", "Aim for"]}
         rows={scores}
       />
+      <StillHigh result={result} className="mt-4 print:mt-3 print:py-2 print:text-[10pt]" />
       <Table
         title="By body size"
         head={["Back load, share of the shift limit", "Today", "After", ""]}
