@@ -43,3 +43,15 @@ def test_risk_is_half_at_the_limit():
 
 def test_no_lifts_means_no_risk():
     assert risk(0) == 0
+
+
+def test_a_very_heavy_lift_never_looks_safe():
+    assert damage(400, LIFTS) > damage(271, LIFTS)
+
+
+@pytest.mark.parametrize("broken", [float("nan"), float("inf"), -1])
+def test_a_broken_number_is_an_error_and_not_a_zero(broken):
+    with pytest.raises(ValueError):
+        damage(broken, LIFTS)
+    with pytest.raises(ValueError):
+        risk(broken)

@@ -29,6 +29,8 @@ def test_an_ideal_lift_allows_the_full_23_kg():
         ({"turn_deg": 90}, "am", 0.712),
         ({"lifts_per_min": 1, "hours": 8}, "fm", 0.75),
         ({"lifts_per_min": 4, "hours": 2}, "fm", 0.72),
+        ({"lifts_per_min": 1.5, "hours": 8}, "fm", 0.70),
+        ({"lifts_per_min": 10, "hours": 8, "vertical_cm": 80}, "fm", 0.13),
         ({"grip": Grip.POOR}, "cm", 0.90),
         ({"grip": Grip.FAIR, "vertical_cm": 40}, "cm", 0.95),
         ({"grip": Grip.FAIR, "vertical_cm": 80}, "cm", 1.00),
@@ -38,7 +40,18 @@ def test_multipliers(change, field, expected):
     assert getattr(point(**{**IDEAL, **change}), field) == pytest.approx(expected, abs=0.005)
 
 
-@pytest.mark.parametrize("change", [{"horizontal_cm": 64}, {"vertical_cm": 176}, {"turn_deg": 136}])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"horizontal_cm": 64},
+        {"vertical_cm": 176},
+        {"travel_cm": 176},
+        {"turn_deg": 136},
+        {"lifts_per_min": 16},
+        {"lifts_per_min": 8.5, "hours": 8, "vertical_cm": 40},
+        {"hours": 8.5},
+    ],
+)
 def test_outside_the_equation_means_no_safe_weight(change):
     assert point(**{**IDEAL, **change}).rwl_kg == 0
 
