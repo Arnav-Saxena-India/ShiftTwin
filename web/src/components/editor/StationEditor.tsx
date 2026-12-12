@@ -73,14 +73,13 @@ export function StationEditor() {
     () =>
       stageView(
         { ...task, layout: drawn },
-        limits,
         drawn,
         { label: "Middle", mass_kg: 62, stature_cm: stature },
         "before",
       ),
     // The stage depends on the layout alone, not on the load or the name.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [drawn, limits, stature],
+    [drawn, stature],
   );
 
   const ok =

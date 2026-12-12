@@ -69,7 +69,7 @@ function Title({ station, sample }: { station: Station; sample: boolean }) {
 type Side = "before" | "after" | "picked";
 
 function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseResult }) {
-  const { task, limits } = station;
+  const { task } = station;
   const [side, setSide] = useState<Side>("before");
   const [who, setWho] = useState(result.before.worst_worker);
   const [picked, setPicked] = useState<Candidate | null>(null);
@@ -82,8 +82,8 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
   const damage = choice?.damage ?? scored!.shift.damage;
 
   const view = useMemo(
-    () => stageView(task, limits, layout, worker, side === "before" ? "before" : "after", scored),
-    [task, limits, layout, worker, side, scored],
+    () => stageView(task, layout, worker, side === "before" ? "before" : "after", scored),
+    [task, layout, worker, side, scored],
   );
   const share = loadShare(damage, shift.hour / task.shift_hours);
   const crossing = crossesAt(damage, task.shift_hours);
@@ -288,13 +288,13 @@ function Reading({ label, value, className = "" }: { label: string; value: strin
 }
 
 function Unscored({ station, live, onUpdate }: Props) {
-  const { task, limits, population } = station;
+  const { task, population } = station;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const worker = population[Math.floor(population.length / 2)];
   const view = useMemo(
-    () => stageView(task, limits, task.layout, worker, "before"),
-    [task, limits, worker],
+    () => stageView(task, task.layout, worker, "before"),
+    [task, worker],
   );
 
   const score = async () => {

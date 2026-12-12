@@ -13,7 +13,7 @@ import { loadShare, stageView, workerIn } from "@/lib/station";
 
 const station = samples[0];
 const result = station.result!;
-const { task, limits } = station;
+const { task } = station;
 /** The same person does both shifts. */
 const person = result.before.worst_worker;
 type Side = "before" | "after";
@@ -42,7 +42,7 @@ export function Hero() {
 
   const view = useMemo(() => {
     const who = workerIn(result[side], person);
-    return stageView(task, limits, result[side].layout, who.worker, side, who);
+    return stageView(task, result[side].layout, who.worker, side, who);
   }, [side]);
   const share = loadShare(workerIn(result[side], person).shift.damage, hour / task.shift_hours);
 

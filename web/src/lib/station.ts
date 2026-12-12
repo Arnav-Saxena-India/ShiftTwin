@@ -1,7 +1,6 @@
 import type {
   Assessment,
   Layout,
-  LayoutLimits,
   LiftTask,
   Station,
   Worker,
@@ -66,6 +65,19 @@ export function crossesAt(damage: number, shiftHours: number): number | null {
 export const worst = (a: Assessment): WorkerAssessment =>
   a.workers.find((w) => w.worker.label === a.worst_worker) ?? a.workers[0];
 
+/** What is still over a limit, in words. Better is not the same as safe. */
+export function stillHigh(a: Assessment): string[] {
+  const load = loadShare(worst(a).shift.damage);
+  const index = a.niosh.lifting_index;
+  const posture = Math.max(...a.workers.map((w) => w.reba.score));
+  return [
+    index == null && "the lift is outside what the NIOSH equation covers",
+    index != null && index > 1 && `the lifting index is ${index.toFixed(2)}, above 1.0`,
+    load > 1 && `the back load is ${Math.round(load * 100)}% of the shift limit`,
+    posture >= 8 && `the posture score is ${posture}, which is high risk`,
+  ].filter((text) => text !== false);
+}
+
 export const workerIn = (a: Assessment, label: string): WorkerAssessment =>
   a.workers.find((w) => w.worker.label === label) ?? worst(a);
 
@@ -78,18 +90,16 @@ export const sameLayout = (a: Layout, b: Layout) =>
 export const resultFits = (station: Station) =>
   !!station.result && sameLayout(station.result.before.layout, station.task.layout);
 
-const fixed = (limits: LayoutLimits | undefined, field: "pick_height_cm" | "place_height_cm") => {
-  const range = limits?.[field];
-  return !!range && range.min === range.max;
-};
-
-function surfaces(task: LiftTask, limits?: LayoutLimits): { pick: Surface; place: Surface } {
-  const { pick_height_cm: pick, place_height_cm: place } = task.layout;
-  const kind = (height: number, isFixed: boolean): Surface =>
-    height >= 130 ? "shelf" : isFixed ? "conveyor" : "lift";
-  const pickKind = kind(pick, fixed(limits, "pick_height_cm"));
-  const placeFixed = fixed(limits, "place_height_cm") || pickKind !== "conveyor";
-  return { pick: pickKind, place: kind(place, placeFixed && place >= 45) };
+/** A conveyor can't be moved much, so whichever end is at working height gets
+    it. Only the layout decides this: locking a number must not redraw the room. */
+function surfaces({ layout }: LiftTask): { pick: Surface; place: Surface } {
+  const { pick_height_cm: pick, place_height_cm: place } = layout;
+  const shelf = (height: number) => height >= 130;
+  const unloading = pick >= 60 && place < 60;
+  return {
+    pick: shelf(pick) ? "shelf" : unloading ? "conveyor" : "lift",
+    place: shelf(place) ? "shelf" : unloading || place < 45 ? "lift" : "conveyor",
+  };
 }
 
 /** A lift with no twist to somewhere well above or below stays straight ahead. */
@@ -103,7 +113,6 @@ function bearing({ layout }: LiftTask): number {
     `layout` can be any other arrangement of it. */
 export function stageView(
   task: LiftTask,
-  limits: LayoutLimits | undefined,
   layout: Layout,
   worker: Worker,
   tone: "before" | "after",
@@ -114,7 +123,7 @@ export function stageView(
     layout,
     statureCm: worker.stature_cm,
     bearingDeg: bearing(task),
-    ...surfaces(task, limits),
+    ...surfaces(task),
     tone,
   };
 }
