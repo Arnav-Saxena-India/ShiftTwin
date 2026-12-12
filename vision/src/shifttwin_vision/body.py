@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from shifttwin_contracts import PoseFrame
+from shifttwin_contracts import Joint, PoseFrame
 
 from .landmarks import RawFrame
 
@@ -94,6 +94,32 @@ def _to_origin(xyz: np.ndarray) -> np.ndarray:
     return xyz - np.array([ankles[0], _floor(xyz), ankles[2]])
 
 
+# Each joint is the average of these MediaPipe landmarks.
+LANDMARKS = {
+    Joint.HEAD: (7, 8),  # between the ears
+    Joint.NECK: SHOULDERS,
+    Joint.PELVIS: HIPS,
+    Joint.SHOULDER_L: (11,), Joint.SHOULDER_R: (12,),
+    Joint.ELBOW_L: (13,), Joint.ELBOW_R: (14,),
+    Joint.WRIST_L: (15,), Joint.WRIST_R: (16,),
+    Joint.HAND_L: (17, 19), Joint.HAND_R: (18, 20),  # between pinky and index knuckles
+    Joint.HIP_L: (23,), Joint.HIP_R: (24,),
+    Joint.KNEE_L: (25,), Joint.KNEE_R: (26,),
+    Joint.ANKLE_L: (27,), Joint.ANKLE_R: (28,),
+}
+# ponytail: L5/S1 is a fixed share of the way from the hip joints to the neck,
+# an estimate; swap for a proper pelvis model if the low-back scores look off.
+L5S1_UP_THE_TRUNK = 0.2
+
+
+def _joints(xyz: np.ndarray) -> dict[Joint, np.ndarray]:
+    """Every Joint, each an (n, 3) array: MediaPipe has no neck, l5s1 or hand."""
+    joints = {joint: xyz[:, list(ids)].mean(axis=1) for joint, ids in LANDMARKS.items()}
+    pelvis, neck = joints[Joint.PELVIS], joints[Joint.NECK]
+    joints[Joint.L5S1] = pelvis + L5S1_UP_THE_TRUNK * (neck - pelvis)
+    return joints
+
+
 def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFrame]:
     """Level the body first: a CCTV camera looks down, so its "up" is not ours.
     Then scale to the worker's real height, put the floor at y = 0 and the origin
@@ -103,4 +129,5 @@ def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFr
     """
     seconds, xyz, visibility = _to_arrays(frames)
     xyz = _to_origin(_scale(_face_forward(_level(xyz)), stature_cm))
-    raise NotImplementedError  # steps 6-8 still to come
+    joints = _joints(xyz)
+    raise NotImplementedError  # steps 7-8 still to come
