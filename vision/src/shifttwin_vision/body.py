@@ -1,8 +1,137 @@
 """Raw landmarks in, a person standing in our coordinates out."""
 
-from shifttwin_contracts import PoseFrame
+import numpy as np
+
+from shifttwin_contracts import Joint, PoseFrame
 
 from .landmarks import RawFrame
+
+
+def _to_arrays(frames: list[RawFrame]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Times (n,), positions (n, 33, 3) with y pointing up, visibility (n, 33).
+
+    MediaPipe's y points down. Flipping y and z together is a 180 degree turn
+    about x, so left and right stay the right way round."""
+    seconds = np.array([f.seconds for f in frames], dtype=float)
+    raw = np.array([f.landmarks for f in frames], dtype=float)  # (n, 33, 4)
+    xyz = raw[:, :, :3] * np.array([1.0, -1.0, -1.0])
+    return seconds, xyz, raw[:, :, 3]
+
+
+# MediaPipe Pose landmark numbers. Odd is the person's left.
+SHOULDERS, HIPS, ANKLES = (11, 12), (23, 24), (27, 28)
+
+
+def _mid(xyz: np.ndarray, pair: tuple[int, int]) -> np.ndarray:
+    return xyz[:, pair, :].mean(axis=1)
+
+
+def _upright(xyz: np.ndarray, share: float = 0.25) -> np.ndarray:
+    """The frames where ankles-to-shoulders is longest: the worker stands straight."""
+    length = np.linalg.norm(_mid(xyz, SHOULDERS) - _mid(xyz, ANKLES), axis=1)
+    return length >= np.quantile(length, 1 - share)
+
+
+def _rotation_onto(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """The 3x3 rotation that turns unit vector a onto unit vector b (Rodrigues)."""
+    v, c = np.cross(a, b), float(a @ b)
+    if c < -0.999999:  # opposite: half a turn about any axis at right angles
+        axis = np.cross(a, [1.0, 0.0, 0.0] if abs(a[0]) < 0.9 else [0.0, 0.0, 1.0])
+        axis /= np.linalg.norm(axis)
+        return 2 * np.outer(axis, axis) - np.eye(3)
+    k = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + k + k @ k / (1 + c)
+
+
+def _level(xyz: np.ndarray) -> np.ndarray:
+    """Turn the whole clip so the upright worker's ankles-to-shoulders points up.
+
+    One rotation for every frame: the camera doesn't move, and a forward bend
+    during a lift is real posture the engine has to score."""
+    upright = _upright(xyz)
+    up = (_mid(xyz, SHOULDERS) - _mid(xyz, ANKLES))[upright].mean(axis=0)
+    rotation = _rotation_onto(up / np.linalg.norm(up), np.array([0.0, 1.0, 0.0]))
+    return xyz @ rotation.T
+
+
+def _face_forward(xyz: np.ndarray) -> np.ndarray:
+    """Turn the levelled clip about y so the upright worker faces +x.
+
+    Then z points to the worker's right, as the contract asks. Turning x
+    towards the pick needs the lifts, so measure.py does that later."""
+    left = (xyz[:, HIPS[0]] - xyz[:, HIPS[1]])[_upright(xyz)].mean(axis=0)
+    forward = np.cross(left, [0.0, 1.0, 0.0])
+    forward[1] = 0.0
+    angle = np.arctan2(forward[2], forward[0])  # +x is angle 0
+    cos, sin = np.cos(angle), np.sin(angle)
+    rotation = np.array([[cos, 0, sin], [0, 1, 0], [-sin, 0, cos]])  # turns forward onto +x
+    return xyz @ rotation.T
+
+
+FEET = (29, 30, 31, 32)  # heels and toes
+SHOULDER_TO_STATURE = 0.818  # shoulder height / standing height, adult average
+
+
+def _floor(xyz: np.ndarray) -> float:
+    """Floor height: the median lowest heel or toe over the upright frames."""
+    return float(np.median(xyz[:, FEET, 1].min(axis=1)[_upright(xyz)]))
+
+
+def _scale(xyz: np.ndarray, stature_cm: float) -> np.ndarray:
+    """MediaPipe is only roughly in metres. Scale so the upright shoulders sit at
+    the height they would on a worker of the height the user typed in."""
+    shoulders = float(np.median(_mid(xyz, SHOULDERS)[_upright(xyz), 1])) - _floor(xyz)
+    if shoulders <= 0:
+        raise ValueError("Shoulders are not above the feet: the pose is unusable")
+    return xyz * (SHOULDER_TO_STATURE * stature_cm / 100 / shoulders)
+
+
+def _to_origin(xyz: np.ndarray) -> np.ndarray:
+    """Floor at y = 0, and x = z = 0 midway between the upright worker's ankles.
+
+    One shift for the whole clip, so a step towards the pick still shows."""
+    ankles = np.median(_mid(xyz, ANKLES)[_upright(xyz)], axis=0)
+    return xyz - np.array([ankles[0], _floor(xyz), ankles[2]])
+
+
+SMOOTHING_SECONDS = 0.15  # long enough to calm jitter, short enough to keep a lift
+
+
+def _smooth(seconds: np.ndarray, xyz: np.ndarray) -> np.ndarray:
+    """Average each frame with the frames within half the window either side.
+
+    Uses each frame's time, not its number: CCTV drops frames unevenly.
+    ponytail: n x n time mask, fine for a 40 s clip (~1,200 frames); switch to
+    a sliding window with np.searchsorted if clips get much longer."""
+    near = np.abs(seconds[:, None] - seconds[None, :]) <= SMOOTHING_SECONDS / 2
+    weights = near / near.sum(axis=1, keepdims=True)
+    return np.einsum("ij,jkd->ikd", weights, xyz)
+
+
+# Each joint is the average of these MediaPipe landmarks.
+LANDMARKS = {
+    Joint.HEAD: (7, 8),  # between the ears
+    Joint.NECK: SHOULDERS,
+    Joint.PELVIS: HIPS,
+    Joint.SHOULDER_L: (11,), Joint.SHOULDER_R: (12,),
+    Joint.ELBOW_L: (13,), Joint.ELBOW_R: (14,),
+    Joint.WRIST_L: (15,), Joint.WRIST_R: (16,),
+    Joint.HAND_L: (17, 19), Joint.HAND_R: (18, 20),  # between pinky and index knuckles
+    Joint.HIP_L: (23,), Joint.HIP_R: (24,),
+    Joint.KNEE_L: (25,), Joint.KNEE_R: (26,),
+    Joint.ANKLE_L: (27,), Joint.ANKLE_R: (28,),
+}
+# ponytail: L5/S1 is a fixed share of the way from the hip joints to the neck,
+# an estimate; swap for a proper pelvis model if the low-back scores look off.
+L5S1_UP_THE_TRUNK = 0.2
+
+
+def _joints(xyz: np.ndarray) -> dict[Joint, np.ndarray]:
+    """Every Joint, each an (n, 3) array: MediaPipe has no neck, l5s1 or hand."""
+    joints = {joint: xyz[:, list(ids)].mean(axis=1) for joint, ids in LANDMARKS.items()}
+    pelvis, neck = joints[Joint.PELVIS], joints[Joint.NECK]
+    joints[Joint.L5S1] = pelvis + L5S1_UP_THE_TRUNK * (neck - pelvis)
+    return joints
 
 
 def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFrame]:
@@ -12,4 +141,16 @@ def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFr
 
     MediaPipe has no l5s1, neck or hand joints. Derive them.
     """
-    raise NotImplementedError
+    if not frames:
+        raise ValueError("No body was found in the clip")
+    seconds, xyz, visibility = _to_arrays(frames)
+    xyz = _to_origin(_scale(_face_forward(_level(xyz)), stature_cm))
+    joints = _joints(_smooth(seconds, xyz))
+    return [
+        PoseFrame(
+            seconds=float(seconds[i]),
+            joints={joint: tuple(float(v) for v in at[i]) for joint, at in joints.items()},
+            visibility=float(np.clip(visibility[i].mean(), 0, 1)),
+        )
+        for i in range(len(frames))
+    ]

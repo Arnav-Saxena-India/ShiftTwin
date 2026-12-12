@@ -1,5 +1,7 @@
 """CCTV clip in, raw MediaPipe landmarks out. The only file that sees footage."""
 
+import os
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,9 +13,130 @@ class RawFrame:
     landmarks: list[tuple[float, float, float, float]]
 
 
+# The model is not in git (.gitignore has *.task). It downloads once, on first use.
+MODEL_URL = (
+    "https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
+    "pose_landmarker_full/float16/latest/pose_landmarker_full.task"
+)
+MODEL_PATH = Path(
+    os.environ.get("SHIFTTWIN_POSE_MODEL", Path.home() / ".cache" / "shifttwin" / "pose_landmarker_full.task")
+)
+FIND_SECONDS = 5  # how long to look for the worker before giving up
+MARGIN = 0.75  # the crop reaches this many body heights beyond the worker on each side
+
+Box = tuple[float, float, float, float]  # left, top, right, bottom as fractions of the picture
+
+
+def _box(points) -> Box:
+    xs, ys = [p.x for p in points], [p.y for p in points]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _widen(box: Box, margin: float) -> Box:
+    """The station: the worker's box grown by margin x their height, kept in the picture."""
+    left, top, right, bottom = box
+    pad = margin * (bottom - top)
+    return max(0.0, left - pad), max(0.0, top - pad), min(1.0, right + pad), min(1.0, bottom + pad)
+
+
+def _inside(box: Box, crop: Box) -> Box:
+    """A box in whole-picture fractions, as fractions of the crop instead."""
+    left, top, right, bottom = crop
+    w, h = right - left, bottom - top
+    return (box[0] - left) / w, (box[1] - top) / h, (box[2] - left) / w, (box[3] - top) / h
+
+
+def _nearest(boxes: list[Box], previous: Box) -> int:
+    """The box whose centre is closest to the last one: the same worker."""
+    px, py = (previous[0] + previous[2]) / 2, (previous[1] + previous[3]) / 2
+    return min(range(len(boxes)), key=lambda i: ((boxes[i][0] + boxes[i][2]) / 2 - px) ** 2
+               + ((boxes[i][1] + boxes[i][3]) / 2 - py) ** 2)
+
+
+def _model() -> str:
+    if not MODEL_PATH.exists():
+        MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+        part = MODEL_PATH.with_suffix(".part")
+        urllib.request.urlretrieve(MODEL_URL, part)
+        part.replace(MODEL_PATH)  # never leave half a model behind
+    return str(MODEL_PATH)
+
+
+def _frames(cv2, path: Path, max_seconds: float):
+    """(milliseconds, BGR picture) for each frame, using the frame's own time."""
+    video = cv2.VideoCapture(str(path))
+    step = 1000 / (video.get(cv2.CAP_PROP_FPS) or 30)
+    last = -1
+    try:
+        while True:
+            ok, picture = video.read()
+            if not ok:
+                break
+            ms = int(video.get(cv2.CAP_PROP_POS_MSEC))
+            if ms <= last:
+                # ponytail: some recorders write no times; guess from the frame rate.
+                ms = int(last + step)
+            if ms > max_seconds * 1000:
+                break
+            last = ms
+            yield ms, picture
+    finally:
+        video.release()
+
+
 def read_video(path: Path, *, max_seconds: float = 40) -> list[RawFrame]:
     """Follow the one worker doing the lifting, even if others walk past.
 
     Import mediapipe and cv2 inside this function, so the rest of the module
     works on a machine that does not have them installed."""
-    raise NotImplementedError
+    import cv2
+    import mediapipe as mp
+    import numpy as np
+    from mediapipe.tasks.python import vision
+    from mediapipe.tasks.python.core.base_options import BaseOptions
+
+    def landmarker(poses: int):
+        return vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=_model()),
+            running_mode=vision.RunningMode.VIDEO,
+            num_poses=poses,
+        ))
+
+    def image(bgr):
+        return mp.Image(image_format=mp.ImageFormat.SRGB,
+                        data=np.ascontiguousarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)))
+
+    # 1. Find the worker in the whole picture.
+    # ponytail: the biggest person when someone first appears is taken as the
+    # worker; ask the user to mark the station if passers-by get picked.
+    worker = None
+    with landmarker(3) as find:
+        for ms, picture in _frames(cv2, path, min(max_seconds, FIND_SECONDS)):
+            boxes = [_box(pose) for pose in find.detect_for_video(image(picture), ms).pose_landmarks]
+            if boxes:
+                worker = max(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+                break
+    if worker is None:
+        return []
+
+    # 2. Crop to the station around them, then follow the same person through
+    # the clip. The crop never moves, so MediaPipe's tracking stays valid, and
+    # world landmarks are in metres whatever the crop.
+    crop = _widen(worker, MARGIN)
+    previous = _inside(worker, crop)
+    frames = []
+    with landmarker(2) as follow:
+        for ms, picture in _frames(cv2, path, max_seconds):
+            h, w = picture.shape[:2]
+            part = picture[int(crop[1] * h):int(crop[3] * h), int(crop[0] * w):int(crop[2] * w)]
+            result = follow.detect_for_video(image(part), ms)
+            if not result.pose_landmarks:
+                continue  # body.py works from each frame's time, so a gap is fine
+            boxes = [_box(pose) for pose in result.pose_landmarks]
+            i = _nearest(boxes, previous)
+            previous = boxes[i]
+            frames.append(RawFrame(
+                seconds=ms / 1000,
+                landmarks=[(p.x, p.y, p.z, p.visibility or 0.0) for p in result.pose_world_landmarks[i]],
+            ))
+    return frames
