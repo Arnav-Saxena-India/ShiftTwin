@@ -57,7 +57,7 @@ npm run dev
 Open http://localhost:3000. Without the API, the site still works and shows the
 sample stations.
 
-![The studio at the end of a shift, past the limit since 15:32](docs/images/studio.jpg)
+![The studio at the end of a shift, past the limit since 13:10](docs/images/studio.jpg)
 
 ## What we claim, and what we don't
 
