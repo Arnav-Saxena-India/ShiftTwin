@@ -6,7 +6,12 @@ The website in `web/` is adapted in part from
 [Anukriti](https://github.com/prayag-1771/Anukriti): its Next.js, Tailwind and
 three.js setup, the sliding highlight on selected options, the hand-drawn SVG
 charts, and the way a three.js scene starts, resizes and cleans up inside React.
-ShiftTwin uses none of Anukriti's solvers, models or device data.
+
+The shift simulation in `engine/src/shifttwin_engine/simulation.py` is adapted
+from Anukriti's simulation engine: running a model over a time axis, recording
+named channels with units, and checking them against a limit.
+
+ShiftTwin uses none of Anukriti's device physics, trained models or device data.
 
     MIT License
 
