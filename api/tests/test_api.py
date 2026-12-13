@@ -61,3 +61,11 @@ def test_all_modules_are_mounted(client):
 def test_hosted_postgres_urls_work(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgres://u:p@host/db")
     assert database_url() == "postgresql+psycopg://u:p@host/db"
+
+
+def test_reset_brings_back_only_the_samples(client):
+    samples = {row["id"] for row in client.get("/stations").json()}
+    client.post("/stations", json=new_station(client))
+    client.delete(f"/stations/{next(iter(samples))}")
+    app.dependency_overrides[get_store]().reset()
+    assert {row["id"] for row in client.get("/stations").json()} == samples

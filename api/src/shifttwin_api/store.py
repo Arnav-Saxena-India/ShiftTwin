@@ -46,6 +46,12 @@ class Store:
         for item in json.loads((EXAMPLES / "stations.json").read_text("utf-8")):
             self.save(Station.model_validate(item))
 
+    def reset(self) -> None:
+        """Deletes every station, then puts the three samples back."""
+        with Session(self.engine) as db, db.begin():
+            db.query(Row).delete()
+        self.add_samples()
+
     def all(self) -> list[Station]:
         with Session(self.engine) as db:
             rows = db.scalars(select(Row).order_by(Row.created_at.desc(), Row.id))

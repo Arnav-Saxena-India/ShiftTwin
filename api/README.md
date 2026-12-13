@@ -59,6 +59,14 @@ In the console, open the service and add `DATABASE_URL` under Variables. Check t
 After a quiet spell, the first request is slow while the container wakes up. On demo
 day, set the minimum instances to 1, then back to 0 afterwards.
 
+## Reset the demo
+
+```bash
+python -m shifttwin_api.reset   # deletes every station, then adds the three samples back
+```
+
+It uses `DATABASE_URL`, so set it to the Neon string to reset the online demo.
+
 ## Settings
 
 Data goes to a local SQLite file. Set `DATABASE_URL` to use PostgreSQL, and
