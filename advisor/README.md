@@ -29,6 +29,24 @@ Generate thousands of these pairs by picking random limits and writing each one
 in many ways. Keep some sentence patterns only for testing. Report how often the
 model gets every limit right, next to the same score for the rules.
 
+## Using a model
+
+The rules answer by default. To try a model first, set `MODEL_URL` (an
+OpenAI-compatible API, the part before `/chat/completions`), `MODEL_NAME` and,
+if it needs one, `MODEL_KEY`. Any failure, or advice with a number that is not in
+the result, falls back to the rules.
+
+## Training the limits model
+
+```bash
+python advisor/training/make_data.py   # data/train.jsonl (chat format) and data/test.jsonl
+python advisor/training/evaluate.py    # scores the rules, and the model when MODEL_URL is set
+```
+
+Upload `train.jsonl` to Adaption for the LoRA fine-tune, then point `MODEL_URL`
+and `MODEL_NAME` at the result and run `evaluate.py` again. Test sentences use
+patterns that never appear in training. The rules score 90.0% on them.
+
 ## Rules
 
 - **The app must work with no key and no internet.** Write the rules first.
