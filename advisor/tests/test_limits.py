@@ -37,3 +37,16 @@ def test_what_it_cannot_read_is_reported(task):
 
 def test_works_without_a_model(task):
     assert parse_limits("We can't move the conveyor", task).written_by == "rules"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["The bin isn't allowed above 90 cm", "The bin doesn't go higher than 90 cm", "Bins aren't allowed over 90 cm"],
+)
+def test_any_negation_keeps_a_ceiling_a_ceiling(task, text):
+    limit = parse_limits(text, task).limits.pick_height_cm
+    assert limit.max == 90 and limit.min < 90
+
+
+def test_a_word_ending_in_nt_is_not_a_negation(task):
+    assert parse_limits("Keep the pick-up point above 40 cm", task).limits.pick_height_cm.min == 40

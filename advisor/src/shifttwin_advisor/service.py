@@ -5,7 +5,7 @@
 
 from fastapi import APIRouter, FastAPI
 
-from shifttwin_contracts import Advice, AdviceRequest, LimitsRequest, ParsedLimits, sample
+from shifttwin_contracts import Advice, AdviceRequest, LimitsRequest, ParsedLimits
 
 from .explain import explain
 from .limits import parse_limits
@@ -15,18 +15,12 @@ router = APIRouter(prefix="/advisor", tags=["advisor"])
 
 @router.post("/limits")
 def post_limits(request: LimitsRequest) -> ParsedLimits:
-    try:
-        return parse_limits(request.text, request.task)
-    except NotImplementedError:
-        return sample(ParsedLimits, "parsed_limits")
+    return parse_limits(request.text, request.task)
 
 
 @router.post("/explain")
 def post_explain(request: AdviceRequest) -> Advice:
-    try:
-        return explain(request.task, request.result, request.language)
-    except NotImplementedError:
-        return sample(Advice, "advice")
+    return explain(request.task, request.result, request.language)
 
 
 app = FastAPI(title="ShiftTwin advisor")

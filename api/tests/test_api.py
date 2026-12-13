@@ -69,3 +69,34 @@ def test_reset_brings_back_only_the_samples(client):
     client.delete(f"/stations/{next(iter(samples))}")
     app.dependency_overrides[get_store]().reset()
     assert {row["id"] for row in client.get("/stations").json()} == samples
+
+
+def test_an_edit_during_the_search_is_not_undone(client, monkeypatch):
+    import shifttwin_api.main as main
+
+    body = new_station(client)
+    path = f"/stations/{client.post('/stations', json=body).json()['id']}"
+    search = main.post_optimise
+
+    def edit_while_searching(request):
+        client.put(path, json={**body, "name": "Edited meanwhile"})
+        return search(request)
+
+    monkeypatch.setattr(main, "post_optimise", edit_while_searching)
+    assert client.post(f"{path}/optimise").status_code == 409
+    assert client.get(path).json()["name"] == "Edited meanwhile"
+
+
+def test_a_station_deleted_during_the_search_stays_deleted(client, monkeypatch):
+    import shifttwin_api.main as main
+
+    path = f"/stations/{client.post('/stations', json=new_station(client)).json()['id']}"
+    search = main.post_optimise
+
+    def delete_while_searching(request):
+        client.delete(path)
+        return search(request)
+
+    monkeypatch.setattr(main, "post_optimise", delete_while_searching)
+    assert client.post(f"{path}/optimise").status_code == 404
+    assert client.get(path).status_code == 404
