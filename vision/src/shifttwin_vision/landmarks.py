@@ -56,6 +56,16 @@ def _outside(box: Box, crop: Box) -> Box:
     return left + box[0] * w, top + box[1] * h, left + box[2] * w, top + box[3] * h
 
 
+def _tiles(cols: int = 3, rows: int = 2) -> list[Box]:
+    """The whole picture, then a grid of tiles that overlap by half a tile, so
+    a small worker fills enough of one for MediaPipe to see them."""
+    w, h = 1 / cols, 1 / rows
+    return [(0.0, 0.0, 1.0, 1.0)] + [
+        (max(0.0, (c - 0.25) * w), max(0.0, (r - 0.25) * h), min(1.0, (c + 1.25) * w), min(1.0, (r + 1.25) * h))
+        for c in range(cols) for r in range(rows)
+    ]
+
+
 def _near_edge(box: Box) -> bool:
     return min(box[0], box[1], 1 - box[2], 1 - box[3]) < EDGE
 
@@ -109,10 +119,10 @@ def read_video(path: Path, *, max_seconds: float = 40) -> list[RawFrame]:
     from mediapipe.tasks.python import vision
     from mediapipe.tasks.python.core.base_options import BaseOptions
 
-    def landmarker(poses: int):
+    def landmarker(poses: int, mode=vision.RunningMode.VIDEO):
         return vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=_model()),
-            running_mode=vision.RunningMode.VIDEO,
+            running_mode=mode,
             num_poses=poses,
         ))
 
@@ -120,13 +130,19 @@ def read_video(path: Path, *, max_seconds: float = 40) -> list[RawFrame]:
         return mp.Image(image_format=mp.ImageFormat.SRGB,
                         data=np.ascontiguousarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)))
 
-    # 1. Find the worker in the whole picture.
+    def cut(picture, box: Box):
+        h, w = picture.shape[:2]
+        return picture[int(box[1] * h):int(box[3] * h), int(box[0] * w):int(box[2] * w)]
+
+    # 1. Find the worker. MediaPipe shrinks the picture to about 256 pixels, so
+    # on a wide CCTV view people vanish: look in overlapping tiles as well.
     # ponytail: the biggest person when someone first appears is taken as the
     # worker; ask the user to mark the station if passers-by get picked.
     worker = None
-    with landmarker(3) as find:
-        for ms, picture in _frames(cv2, path, min(max_seconds, FIND_SECONDS)):
-            boxes = [_box(pose) for pose in find.detect_for_video(image(picture), ms).pose_landmarks]
+    with landmarker(3, vision.RunningMode.IMAGE) as find:
+        for _, picture in _frames(cv2, path, min(max_seconds, FIND_SECONDS)):
+            boxes = [_outside(_box(pose), tile)
+                     for tile in _tiles() for pose in find.detect(image(cut(picture, tile))).pose_landmarks]
             if boxes:
                 worker = max(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
                 break
@@ -141,9 +157,7 @@ def read_video(path: Path, *, max_seconds: float = 40) -> list[RawFrame]:
     frames = []
     with landmarker(2) as follow:
         for ms, picture in _frames(cv2, path, max_seconds):
-            h, w = picture.shape[:2]
-            part = picture[int(crop[1] * h):int(crop[3] * h), int(crop[0] * w):int(crop[2] * w)]
-            result = follow.detect_for_video(image(part), ms)
+            result = follow.detect_for_video(image(cut(picture, crop)), ms)
             if not result.pose_landmarks:
                 continue  # body.py works from each frame's time, so a gap is fine
             boxes = [_box(pose) for pose in result.pose_landmarks]
