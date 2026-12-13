@@ -33,18 +33,18 @@ NAMES = {
 _SPLIT = re.compile(r"[;,]|\.(?!\d)|\b(?:and|but|also)\b(?!\s*\d)")
 _PICK = re.compile(r"\b(bins?|totes?|pallets?|shelf|shelves|racks?|pick(?:-up| up)?|picking)\b")
 _PLACE = re.compile(r"\b(conveyors?|belts?|tables?|trolleys?|carts?|place|put[- ]down|placing|destination)\b")
-_EVERY = re.compile(r"\b(nothing|anything|everything|loads?|lifts?|lifting)\b")
+_EVERY = re.compile(r"\b(nothing|anything|everything|loads?|lifts?|lifting|reach|reaching)\b")
 _TURN = re.compile(r"twist|turn|rotat|degree|°|\bdeg\b")
 _DISTANCE = re.compile(r"\baway\b|distance|reach|\bfar\b|\bclose|from the (?:worker|body|feet)|within")
-_FIXED = re.compile(r"(?:can'?t|cannot|can not|won'?t|not) (?:be )?mov|bolted|\bfixed\b|stays? (?:put|where it is)")
-_NUMBER = re.compile(r"(\d+(?:\.\d+)?)\s*(mm|cm|centimet(?:er|re)s?|met(?:er|re)s?|m|°|deg(?:ree)?s?)?\b")
-_BETWEEN = re.compile(r"between|from \S+ (?:cm |mm |m )?to")
+_FIXED = re.compile(r"(?:can'?t|cannot|can not|won'?t|not) (?:be )?(?:mov|chang)|bolted|\bfixed\b|stays? (?:put|where it is)")
+_NUMBER = re.compile(r"(\d+(?:\.\d+)?)\s*(mm|cm|centimet(?:er|re)s?|met(?:er|re)s?|m|feet|foot|ft|inch(?:es)?|°|deg(?:ree)?s?)?\b")
+_BETWEEN = re.compile(r"between|from \S+ (?:\w+ )?to")
 _AT_MOST = re.compile(r"at most|\bmax(?:imum)?\b|up to|within|or less|or lower")
 _AT_LEAST = re.compile(r"at least|\bmin(?:imum)?\b|or more|or higher")
 _UPPER = re.compile(r"above|higher than|taller than|\bover\b|more than|further than|farther than|beyond|exceed")
 _LOWER = re.compile(r"below|beneath|under|lower than|less than|closer than")
 # Any "n't" word (isn't, doesn't, aren't...), plus the common ones typed without the apostrophe.
-_NOT = re.compile(r"n't\b|\b(?:not|never|nothing|no|cannot|cant|dont|wont|isnt|doesnt|arent|shouldnt|mustnt)\b")
+_NOT = re.compile(r"n't\b|\b(?:not|never|nothing|nobody|no|avoid|cannot|cant|dont|wont|isnt|doesnt|arent|shouldnt|mustnt)\b")
 
 
 def _cm(value: str, unit: str | None) -> float:
@@ -53,7 +53,17 @@ def _cm(value: str, unit: str | None) -> float:
         return float(value) / 10
     if unit == "m" or unit.startswith("met"):
         return float(value) * 100
+    if unit in ("feet", "foot", "ft"):
+        return round(float(value) * 30.48)
+    if unit.startswith("inch"):
+        return round(float(value) * 2.54)
     return float(value)
+
+
+def _lengths(text: str) -> list[float]:
+    """Every number in cm. In "between 2 and 3 feet" the 2 is in feet as well."""
+    found = _NUMBER.findall(text)
+    return [_cm(value, unit or next((u for _, u in found[i:] if u), "")) for i, (value, unit) in enumerate(found)]
 
 
 def _fields(clause: str) -> list[str]:
@@ -69,7 +79,7 @@ def _fields(clause: str) -> list[str]:
 def _bounds(clause: str) -> tuple[float | None, float | None] | str | None:
     """(low, high) with None for an open end, "fixed" for today's value, or None
     when the clause sets no limit we can read."""
-    numbers = [_cm(value, unit) for value, unit in _NUMBER.findall(clause)]
+    numbers = _lengths(clause)
     if _FIXED.search(clause):
         return (numbers[0], numbers[0]) if len(numbers) == 1 else "fixed" if not numbers else None
     if len(numbers) == 2 and _BETWEEN.search(clause):
@@ -167,7 +177,7 @@ _SYSTEM = (
 def _grounded(parsed: ParsedLimits, text: str, task: LiftTask) -> bool:
     """Every number in the limits was said, is today's layout, or ends a default
     range. The optimiser treats these as walls, so a guessed one is never used."""
-    known = {_cm(value, unit) for value, unit in _NUMBER.findall(text.lower())}
+    known = {_cm(value, unit) for value, unit in _NUMBER.findall(text.lower())} | set(_lengths(text.lower()))
     known |= set(task.layout.model_dump().values()) | {end for span in DEFAULT.values() for end in span}
     known |= {getattr(r, k) for f in Layout.model_fields.values() for r in f.metadata for k in ("ge", "le") if hasattr(r, k)}
     spans = [span for _, span in parsed.limits if span is not None]
