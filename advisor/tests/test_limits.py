@@ -50,3 +50,27 @@ def test_any_negation_keeps_a_ceiling_a_ceiling(task, text):
 
 def test_a_word_ending_in_nt_is_not_a_negation(task):
     assert parse_limits("Keep the pick-up point above 40 cm", task).limits.pick_height_cm.min == 40
+
+
+@pytest.mark.parametrize(
+    ("text", "field", "low", "high"),
+    [
+        ("Raise the bin to at least 2 feet", "pick_height_cm", 61, None),
+        ("The conveyor can't be higher than 40 inches", "place_height_cm", None, 102),
+        ("Keep the bin between 2 and 3 feet", "pick_height_cm", 61, 91),
+        ("Keep the bin between 0.5 and 1.2 m", "pick_height_cm", 50, 120),
+        ("Workers must not reach more than 45 cm", "pick_distance_cm", None, 45),
+        ("Workers must not reach more than 45 cm", "place_distance_cm", None, 45),
+        ("The conveyor height can't change", "place_height_cm", 80, 80),
+        ("Avoid lifting above 110 cm", "pick_height_cm", None, 110),
+        ("Nobody should lift above 110 cm", "place_height_cm", None, 110),
+    ],
+)
+def test_other_units_and_everyday_wording(task, text, field, low, high):
+    result = parse_limits(text, task)
+    found = getattr(result.limits, field)
+    assert found is not None, result.not_understood
+    if low is not None:
+        assert found.min == pytest.approx(low)
+    if high is not None:
+        assert found.max == pytest.approx(high)

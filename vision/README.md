@@ -14,7 +14,7 @@ You can start without a video or MediaPipe. The tests use a synthetic lift.
 
 | # | File | What to write | Tests |
 |---|---|---|---|
-| 1 | `landmarks.py` | CCTV clip to MediaPipe Pose world landmarks | Try it on one of Veer's clips |
+| 1 | `landmarks.py` | CCTV clip to MediaPipe Pose world landmarks | Try it on an internet clip |
 | 2 | `body.py` | Level the body, scale it to the worker's height, put the floor at 0, smooth the jitter | `test_body.py` |
 | 3 | `lifts.py` | Find where each lift starts and ends | `test_measure.py` |
 | 4 | `measure.py` | Median over all lifts, with a confidence for each number | `test_measure.py` |
@@ -48,6 +48,6 @@ You can start without a video or MediaPipe. The tests use a synthetic lift.
 ## Done when
 
 - No test in `vision/` is `xfailed` or `failed`.
-- On Veer's 6 clips, heights are within 8 cm of the tape measure and distances
-  within 10 cm. Write the real errors in `docs/validation/`, even if they miss.
+- On the internet clips for the demo, it finds the right number of lifts and warns
+  when it isn't sure.
 - A 30-second clip takes under 60 seconds on a laptop.

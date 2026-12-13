@@ -87,17 +87,17 @@ export function StationEditor() {
     within(rate, 1, 900) &&
     within(hours, 0.5, 12) &&
     people.every((p) => within(p.stature_cm, 120, 220) && within(p.mass_kg, 30, 200));
+  // What the clip says, kept inside the slider.
+  const read = (m: VideoMeasurement, f: Field) =>
+    Math.min(SLIDER[f][1], Math.max(SLIDER[f][0], Math.round(m[f].value)));
   const unsure = (f: Field) =>
-    seen?.source === "video" && seen[f].confidence < UNSURE && layout[f] === Math.round(seen[f].value);
+    seen?.source === "video" && seen.lifts_seen > 0 && seen[f].confidence < UNSURE && layout[f] === read(seen, f);
 
   const measured = (m: VideoMeasurement) => {
     setSeen(m);
-    if (m.source !== "video") return;
-    setLayout(
-      Object.fromEntries(
-        FIELDS.map((f) => [f, Math.min(SLIDER[f][1], Math.max(SLIDER[f][0], Math.round(m[f].value)))]),
-      ) as unknown as Layout,
-    );
+    // With no lift in the clip every number is 0. Keep what the user typed.
+    if (m.source !== "video" || !m.lifts_seen) return;
+    setLayout(Object.fromEntries(FIELDS.map((f) => [f, read(m, f)])) as unknown as Layout);
   };
 
   const save = async () => {

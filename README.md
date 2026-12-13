@@ -27,7 +27,7 @@ Team T37 · HealthTech Buildathon · Track 04, Catching Injuries Before They Hap
 | [`web/`](web) | The website, the 3D replay and the report | Prayag |
 | [`api/`](api) | Stores stations and joins the modules | Arnav |
 | [`contracts/`](contracts) | The data shapes everyone shares | Prayag |
-| [`docs/`](docs) | Deck, research, test clips, validation and pitch | Veer |
+| [`docs/`](docs) | Deck, research, validation and pitch | Veer |
 
 **New here?** Read [TEAM.md](TEAM.md) for your tasks, then
 [CONTRIBUTING.md](CONTRIBUTING.md) to set up your fork.
@@ -37,12 +37,12 @@ Team T37 · HealthTech Buildathon · Track 04, Catching Injuries Before They Hap
 ```bash
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e contracts -e engine -e vision -e advisor -e "api[dev]"
+pip install -e contracts -e engine -e "vision[video]" -e advisor -e "api[dev]"
 uvicorn shifttwin_api.main:app --port 8000 --reload
 ```
 
-Open http://localhost:8000/docs. Every route answers from the first day. A part
-nobody has written yet returns sample data marked `"source": "sample"`.
+Open http://localhost:8000/docs. `vision[video]` is a large download: it adds
+OpenCV and MediaPipe, and uploading a clip fails without it.
 
 ## Run the website
 

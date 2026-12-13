@@ -19,6 +19,9 @@ const BASE =
 
 export const samples = sampleStations as unknown as Station[];
 
+/** Seconds to wait on a first page. Free hosting can take a minute to wake up. */
+const WAKING = 70;
+
 /** The API answered, and the answer was no. */
 export class ApiError extends Error {
   constructor(
@@ -74,7 +77,7 @@ export interface Loaded<T> {
 
 export async function listStations(): Promise<Loaded<Station[]>> {
   try {
-    return { data: await call<Station[]>("/stations", {}, 6), live: true };
+    return { data: await call<Station[]>("/stations", {}, WAKING), live: true };
   } catch (error) {
     if (error instanceof OfflineError) return { data: samples, live: false };
     throw error;
@@ -83,7 +86,7 @@ export async function listStations(): Promise<Loaded<Station[]>> {
 
 export async function getStation(id: string): Promise<Loaded<Station>> {
   try {
-    return { data: await call<Station>(`/stations/${encodeURIComponent(id)}`, {}, 6), live: true };
+    return { data: await call<Station>(`/stations/${encodeURIComponent(id)}`, {}, WAKING), live: true };
   } catch (error) {
     const sample = samples.find((s) => s.id === id);
     if (error instanceof OfflineError && sample) return { data: sample, live: false };

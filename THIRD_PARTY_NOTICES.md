@@ -1,5 +1,12 @@
 # Third-party notices
 
+## MediaPipe pose model
+
+`vision/` finds the body with Google's
+[MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker)
+(full model), under the Apache License 2.0. It isn't in this repository. It
+downloads the first time a clip is measured, or when the container is built.
+
 ## Anukriti
 
 The website in `web/` is adapted in part from

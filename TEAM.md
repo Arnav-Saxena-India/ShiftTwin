@@ -10,8 +10,8 @@ because unfinished parts answer with sample data.
 | **Arnav** | Language AI, the API and putting it all online | `advisor/`, `api/` | [advisor/README.md](advisor/README.md), [api/README.md](api/README.md) |
 | **Veer** | Everything that isn't code | `docs/` | [docs/README.md](docs/README.md) |
 
-The website and the engine are built, and the API already runs. What is left there
-is small: Arnav's tasks are in the API's README.
+All the code is written and works together. What is left is putting it online
+(steps in [api/README.md](api/README.md)) and everything in `docs/`.
 
 ## Three rules
 
@@ -31,10 +31,10 @@ Everyone works on the same step at the same time.
 
 | Step | Prayag | Rishabh | Arnav | Veer |
 |---|---|---|---|---|
-| **1. Basics** | LiFFT and NIOSH (done) | Read a CCTV clip, level and scale the body | Turn site limits into ranges | Update the deck, record 6 CCTV clips |
-| **2. Core** | Posture, REBA, replay (done) | Find lifts, measure the station | Explain the fix in English | Tape-measure results, competitor check |
-| **3. Join** | Layout search, live scores on the site (done) | Confidence and warnings, test on 6 clips | Put the API and site online | Ergonomist check, demo script |
-| **4. Polish** | Compare postures with the CCTV clips | Awkward footage: dark, crowded, blocked view | Hindi, fine-tune on Adaption | Rehearse, record a backup demo |
+| **1. Basics** | LiFFT and NIOSH (done) | Read a CCTV clip, level and scale the body (done) | Turn site limits into ranges (done) | Update the deck, find internet clips |
+| **2. Core** | Posture, REBA, replay (done) | Find lifts, measure the station (done) | Explain the fix in English (done) | Body sizes, competitor check |
+| **3. Join** | Layout search, live scores on the site (done) | Confidence and warnings, test on internet clips (done) | Put the API and site online | Ergonomist check, demo script |
+| **4. Polish** | Check the demo from start to finish | Awkward footage: dark, crowded, blocked view | Hindi (done), fine-tune on Adaption | Rehearse, record a backup demo |
 
 At the end of each step, everyone opens a pull request and we run the whole app
 together once.
@@ -46,7 +46,7 @@ angle from CCTV. Never cut the replay or the optimiser. They are the demo.
 
 | From | To | What | Until it arrives |
 |---|---|---|---|
-| Veer | Rishabh | 6 CCTV clips with tape-measure numbers | Use the synthetic lift in the tests |
+| Veer | Rishabh | 2 or 3 internet clips | Use the synthetic lift in the tests |
 | Veer | Prayag | Body sizes with a source | Use `contracts/examples/population.json` |
 | Rishabh | Prayag | Measured layouts | Use `contracts/examples/lift_task.json` |
 | Prayag | Arnav | Real results to explain | Use `contracts/examples/optimise_result.json` |

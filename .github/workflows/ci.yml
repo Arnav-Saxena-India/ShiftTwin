@@ -39,6 +39,17 @@ jobs:
       - run: docker build -t shifttwin-api .
       - name: CCTV libraries load
         run: docker run --rm shifttwin-api python -c "import cv2, mediapipe; print(cv2.__version__, mediapipe.__version__)"
+      # An empty room: nobody to find, but the pose model has to load and run.
+      - name: Reads a clip with no internet
+        run: |
+          docker run --rm --network none shifttwin-api python -c "
+          import cv2, numpy
+          from pathlib import Path
+          from shifttwin_vision.landmarks import read_video
+          clip = cv2.VideoWriter('/tmp/room.avi', cv2.VideoWriter_fourcc(*'MJPG'), 15, (640, 360))
+          for _ in range(30): clip.write(numpy.full((360, 640, 3), 90, numpy.uint8))
+          clip.release()
+          assert read_video(Path('/tmp/room.avi')) == []"
       - name: Scores a station with 1 CPU and 2 GB
         run: |
           docker run -d --name api --network host --cpus 1 --memory 2g -e PORT=8090 \

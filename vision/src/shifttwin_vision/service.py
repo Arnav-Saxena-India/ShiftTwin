@@ -9,7 +9,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, FastAPI, File, Form, HTTPException, UploadFile
 
-from shifttwin_contracts import VideoMeasurement, sample
+from shifttwin_contracts import VideoMeasurement
 
 from .body import to_station_axes
 from .landmarks import read_video
@@ -46,8 +46,10 @@ def post_measure(
             fps = (len(raw) - 1) / (raw[-1].seconds - raw[0].seconds)
             found = measure(to_station_axes(raw, stature_cm=stature_cm), fps=fps)
             return with_camera_checks(found, raw)
-        except NotImplementedError:
-            return sample(VideoMeasurement, "video_measurement")
+        except ImportError:  # installed without vision[video]
+            raise HTTPException(503, "Measuring clips isn't set up on this server. Please type the numbers in.")
+        except ValueError:  # body.py could not make sense of the pose
+            raise HTTPException(422, "We could not follow the worker in that clip. Try one that shows the whole body.")
 
 
 app = FastAPI(title="ShiftTwin vision")

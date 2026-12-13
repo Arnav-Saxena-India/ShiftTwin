@@ -67,3 +67,31 @@ def test_a_high_camera_does_not_tilt_the_body():
 
 def test_every_joint_is_filled_in():
     assert set(to_station_axes([standing()] * 10, stature_cm=170)[0].joints) == set(Joint)
+
+
+def with_left_hand(frame, dy, visibility):
+    """Moves the left hand down by dy metres and sets how well it can be seen."""
+    points = list(frame.landmarks)
+    for i in (15, 17, 19, 21):
+        x, y, z, _ = points[i]
+        points[i] = (x, y + dy, z, visibility)
+    return RawFrame(seconds=frame.seconds, landmarks=points)
+
+
+def hands_after(dy, visibility):
+    frames = [with_left_hand(standing(), dy, visibility)] * 10
+    joints = to_station_axes(frames, stature_cm=170)[5].joints
+    return joints[Joint.HAND_L], joints[Joint.HAND_R]
+
+
+def test_a_hidden_hand_copies_the_one_we_can_see():
+    """A side view hides the far hand, and MediaPipe guesses it 30 cm too high."""
+    left, right = hands_after(dy=-0.30, visibility=0.05)
+    assert left[1] == pytest.approx(right[1], abs=0.01)
+    assert left[0] == pytest.approx(right[0], abs=0.01)
+    assert left[2] == pytest.approx(-right[2], abs=0.01)  # on its own side of the body
+
+
+def test_two_hands_we_can_see_are_left_alone():
+    left, right = hands_after(dy=-0.30, visibility=0.95)
+    assert left[1] - right[1] > 0.25

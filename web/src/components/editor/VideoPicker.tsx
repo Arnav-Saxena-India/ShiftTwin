@@ -102,7 +102,7 @@ export function VideoPicker({
                 <SampleBadge /> CCTV measuring isn&apos;t finished yet, so these are example
                 numbers and not yours. Please type in your own below.
               </p>
-            ) : (
+            ) : found.lifts_seen > 0 && (
               <p>
                 Found {found.lifts_seen} {found.lifts_seen === 1 ? "lift" : "lifts"}. The numbers below
                 are filled in. Please check them.
