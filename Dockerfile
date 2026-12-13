@@ -6,9 +6,9 @@
 # Without DATABASE_URL, stations are lost when the container stops.
 FROM python:3.11-slim
 
-# OpenCV needs these to load, and MediaPipe needs OpenCV.
+# OpenCV needs libgl1 and libglib; MediaPipe's pose landmarker also loads libEGL and libGLES.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
+    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libegl1 libgles2 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
