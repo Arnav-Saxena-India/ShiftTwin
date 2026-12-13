@@ -22,5 +22,8 @@ RUN pip install --no-cache-dir -e contracts -e engine -e "vision[video]" -e advi
     && chown app /app
 USER app
 
+# Fetch the pose model now, so the first clip doesn't wait for it.
+RUN python -c "from shifttwin_vision.landmarks import _model; print(_model())"
+
 # Cloud Run chooses the port.
 CMD exec uvicorn shifttwin_api.main:app --host 0.0.0.0 --port ${PORT:-8080}
