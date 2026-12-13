@@ -7,11 +7,11 @@ because unfinished parts answer with sample data.
 |---|---|---|---|
 | **Prayag** | The digital twin: scoring, shift replay and layout search. Also the website. | `engine/`, `contracts/`, `web/` | [engine/README.md](engine/README.md) |
 | **Rishabh** | Computer vision: from CCTV footage to measurements | `vision/` | [vision/README.md](vision/README.md) |
-| **Arnab** | Language AI, the API and putting it all online | `advisor/`, `api/` | [advisor/README.md](advisor/README.md), [api/README.md](api/README.md) |
+| **Arnav** | Language AI, the API and putting it all online | `advisor/`, `api/` | [advisor/README.md](advisor/README.md), [api/README.md](api/README.md) |
 | **Veer** | Everything that isn't code | `docs/` | [docs/README.md](docs/README.md) |
 
 The website and the engine are built, and the API already runs. What is left there
-is small: Arnab's tasks are in the API's README.
+is small: Arnav's tasks are in the API's README.
 
 ## Three rules
 
@@ -29,7 +29,7 @@ changes to `web/`.
 
 Everyone works on the same step at the same time.
 
-| Step | Prayag | Rishabh | Arnab | Veer |
+| Step | Prayag | Rishabh | Arnav | Veer |
 |---|---|---|---|---|
 | **1. Basics** | LiFFT and NIOSH (done) | Read a CCTV clip, level and scale the body | Turn site limits into ranges | Update the deck, record 6 CCTV clips |
 | **2. Core** | Posture, REBA, replay (done) | Find lifts, measure the station | Explain the fix in English | Tape-measure results, competitor check |
@@ -49,8 +49,8 @@ angle from CCTV. Never cut the replay or the optimiser. They are the demo.
 | Veer | Rishabh | 6 CCTV clips with tape-measure numbers | Use the synthetic lift in the tests |
 | Veer | Prayag | Body sizes with a source | Use `contracts/examples/population.json` |
 | Rishabh | Prayag | Measured layouts | Use `contracts/examples/lift_task.json` |
-| Prayag | Arnab | Real results to explain | Use `contracts/examples/optimise_result.json` |
-| Arnab | Veer | A live link | Run the site locally |
+| Prayag | Arnav | Real results to explain | Use `contracts/examples/optimise_result.json` |
+| Arnav | Veer | A live link | Run the site locally |
 
 ## Decisions still open
 
@@ -58,4 +58,4 @@ angle from CCTV. Never cut the replay or the optimiser. They are the demo.
 |---|---|---|
 | What counts as "too much" in one shift? | Prayag and Veer | 50% LiFFT risk |
 | Which three body sizes do we design for? | Veer | 150, 164 and 180 cm. Placeholders with no source yet. |
-| What does the fine-tuned model do? | Arnab and Prayag | Turns site limits into ranges and explains the fix. Ranking stays with the optimiser. |
+| What does the fine-tuned model do? | Arnav and Prayag | Turns site limits into ranges and explains the fix. Ranking stays with the optimiser. |

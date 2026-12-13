@@ -1,6 +1,6 @@
 # advisor
 
-Reads site limits in plain language, then explains the fix. **Owner: Arnab.**
+Reads site limits in plain language, then explains the fix. **Owner: Arnav.**
 
 ```bash
 pip install -e contracts -e "advisor[dev]"

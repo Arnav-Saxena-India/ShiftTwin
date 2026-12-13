@@ -101,8 +101,8 @@ approves. The Playwright end-to-end test is run before every push.
 | `ws/contracts` | Section 4, regenerated files | Prayag |
 | `ws/engine` | P0-5, P1-1 bands, P1-2 tasks and shoulder, P1-3 rotation | Prayag |
 | `ws/vision` | P0-1, `accurate` extra, camera output, dead fallback removed | Rishabh |
-| `ws/advisor` | Schema-constrained output, missed phrasing, shared ranges | Arnab |
-| `ws/api` | P0-3 | Arnab |
+| `ws/advisor` | Schema-constrained output, missed phrasing, shared ranges | Arnav |
+| `ws/api` | P0-3 | Arnav |
 | `ws/web` | P0-4, P1-4 to P1-8 | Prayag |
 | `ws/docs` | Validation numbers, related work, `THIRD_PARTY_NOTICES.md` | Veer |
 
