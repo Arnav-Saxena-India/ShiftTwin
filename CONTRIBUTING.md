@@ -17,7 +17,7 @@ git remote add upstream https://github.com/prayag-1771/ShiftTwin.git
 python -m venv .venv
 source .venv/bin/activate                        # Windows: .venv\Scripts\activate
 pip install -e contracts -e "vision[dev,video]"                          # Rishabh
-pip install -e contracts -e engine -e vision -e "advisor[dev]" -e "api[dev]"   # Arnab
+pip install -e contracts -e engine -e vision -e "advisor[dev]" -e "api[dev]"   # Arnav
 ```
 
 Veer doesn't need Python. Editing on the GitHub website is fine.

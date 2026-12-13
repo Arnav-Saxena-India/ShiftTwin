@@ -10,7 +10,7 @@ export function SiteFooter() {
             <Mark className="size-6" /> ShiftTwin
           </p>
           <p className="mt-3">
-            Built by Prayag, Rishabh, Arnab and Veer for the HealthTech Buildathon. It helps you
+            Built by Prayag, Rishabh, Arnav and Veer for the HealthTech Buildathon. It helps you
             compare station layouts. It does not replace an ergonomist, and it makes no medical
             claims.
           </p>

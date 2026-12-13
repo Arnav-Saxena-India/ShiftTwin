@@ -1,6 +1,6 @@
 # api
 
-Stores stations and joins the modules into one service. **Owner: Arnab.**
+Stores stations and joins the modules into one service. **Owner: Arnav.**
 
 It does no calculations. Anything worth testing belongs in a module.
 
