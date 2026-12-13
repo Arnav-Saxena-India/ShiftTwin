@@ -37,12 +37,12 @@ Team T37 · HealthTech Buildathon · Track 04, Catching Injuries Before They Hap
 ```bash
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e contracts -e engine -e vision -e advisor -e "api[dev]"
+pip install -e contracts -e engine -e "vision[video]" -e advisor -e "api[dev]"
 uvicorn shifttwin_api.main:app --port 8000 --reload
 ```
 
-Open http://localhost:8000/docs. Every route answers from the first day. A part
-nobody has written yet returns sample data marked `"source": "sample"`.
+Open http://localhost:8000/docs. `vision[video]` is a large download: it adds
+OpenCV and MediaPipe, and uploading a clip fails without it.
 
 ## Run the website
 
