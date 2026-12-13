@@ -1,8 +1,9 @@
 """The parts of reading a clip that need no video: cropping and following the worker."""
 
+import pytest
 from pytest import approx
 
-from shifttwin_vision.landmarks import _inside, _nearest, _widen
+from shifttwin_vision.landmarks import _at_most, _inside, _nearest, _widen
 
 
 def test_the_crop_stays_inside_the_picture():
@@ -26,3 +27,16 @@ def test_tiles_cover_the_picture_and_include_the_whole_of_it():
     assert tiles[0] == (0.0, 0.0, 1.0, 1.0)  # a worker close to the camera spans tiles
     assert len(tiles) == 1 + 3 * 2
     assert all(0 <= left < right <= 1 and 0 <= top < bottom <= 1 for left, top, right, bottom in tiles)
+
+
+@pytest.mark.parametrize("recorded, used", [(60, 15), (30, 15), (25, 15), (12, 12), (8, 8)])
+def test_reads_at_most_15_frames_a_second(recorded, used):
+    wanted = _at_most(15)
+    kept = sum(wanted(int(n * 1000 / recorded)) for n in range(recorded * 10))
+    assert kept == approx(used * 10, abs=2)
+
+
+def test_a_gap_in_the_recording_is_not_followed_by_a_rush_of_frames():
+    wanted = _at_most(10)
+    assert wanted(0)
+    assert [wanted(ms) for ms in (5000, 5033, 5066, 5100)] == [True, False, False, True]

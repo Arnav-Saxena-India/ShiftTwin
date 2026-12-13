@@ -23,7 +23,9 @@ MODEL_URL = (
 MODEL_PATH = Path(
     os.environ.get("SHIFTTWIN_POSE_MODEL", Path.home() / ".cache" / "shifttwin" / "pose_landmarker_full.task")
 )
-FIND_SECONDS = 5  # how long to look for the worker before giving up
+FIND_SECONDS = 15  # how long to look for the worker before giving up
+FIND_PER_SECOND = 2  # looking is slow: it searches the whole picture and every tile
+FOLLOW_PER_SECOND = 15  # on our test clips, 30 a second gave the same heights in twice the time
 MARGIN = 0.75  # the crop reaches this many body heights beyond the worker on each side
 EDGE = 0.05  # this close to the picture's border counts as near the edge
 
@@ -86,15 +88,29 @@ def _model() -> str:
     return str(MODEL_PATH)
 
 
-def _frames(cv2, path: Path, max_seconds: float):
-    """(milliseconds, BGR picture) for each frame, using the frame's own time."""
+def _at_most(per_second: float):
+    """A test for each frame's time that passes about this many a second, evenly."""
+    step, due = 1000 / per_second, 0.0
+
+    def wanted(ms: int) -> bool:
+        nonlocal due
+        if ms + 2 < due:  # times are whole milliseconds, so allow for rounding
+            return False
+        due = due + step if ms < due + step else ms + step  # start again after a gap
+        return True
+
+    return wanted
+
+
+def _frames(cv2, path: Path, max_seconds: float, per_second: float):
+    """(milliseconds, BGR picture) for the frames we use, by the frame's own time."""
+    wanted = _at_most(per_second)
     video = cv2.VideoCapture(str(path))
     step = 1000 / (video.get(cv2.CAP_PROP_FPS) or 30)
     last = -1
     try:
         while True:
-            ok, picture = video.read()
-            if not ok:
+            if not video.grab():
                 break
             ms = int(video.get(cv2.CAP_PROP_POS_MSEC))
             if ms <= last:
@@ -103,7 +119,11 @@ def _frames(cv2, path: Path, max_seconds: float):
             if ms > max_seconds * 1000:
                 break
             last = ms
-            yield ms, picture
+            if not wanted(ms):
+                continue
+            ok, picture = video.retrieve()
+            if ok:
+                yield ms, picture
     finally:
         video.release()
 
@@ -140,7 +160,7 @@ def read_video(path: Path, *, max_seconds: float = 40) -> list[RawFrame]:
     # worker; ask the user to mark the station if passers-by get picked.
     worker = None
     with landmarker(3, vision.RunningMode.IMAGE) as find:
-        for _, picture in _frames(cv2, path, min(max_seconds, FIND_SECONDS)):
+        for _, picture in _frames(cv2, path, min(max_seconds, FIND_SECONDS), FIND_PER_SECOND):
             boxes = [_outside(_box(pose), tile)
                      for tile in _tiles() for pose in find.detect(image(cut(picture, tile))).pose_landmarks]
             if boxes:
@@ -156,7 +176,7 @@ def read_video(path: Path, *, max_seconds: float = 40) -> list[RawFrame]:
     previous = _inside(worker, crop)
     frames = []
     with landmarker(2) as follow:
-        for ms, picture in _frames(cv2, path, max_seconds):
+        for ms, picture in _frames(cv2, path, max_seconds, FOLLOW_PER_SECOND):
             result = follow.detect_for_video(image(cut(picture, crop)), ms)
             if not result.pose_landmarks:
                 continue  # body.py works from each frame's time, so a gap is fine

@@ -116,6 +116,35 @@ def _smooth(seconds: np.ndarray, xyz: np.ndarray) -> np.ndarray:
     return np.einsum("ij,jkd->ikd", weights, xyz)
 
 
+# Wrist, pinky, index and thumb, as (left, right) landmark numbers.
+HAND_PAIRS = ((15, 16), (17, 18), (19, 20), (21, 22))
+HIDDEN, SEEN = 0.2, 0.5  # below the first a hand is a guess, above the second it is real
+
+
+def _mirror_hidden_hand(xyz: np.ndarray, visibility: np.ndarray) -> np.ndarray:
+    """When the body hides one hand, copy the other hand to that side.
+
+    From the side, MediaPipe guesses the far hand and can put it 30 cm too high.
+    Two hands hold a load level, so the near hand, mirrored across the middle of
+    the chest, is the better guess. In between, the two guesses are blended."""
+    across = xyz[:, SHOULDERS[1]] - xyz[:, SHOULDERS[0]]
+    across[:, 1] = 0.0
+    across /= np.maximum(np.linalg.norm(across, axis=1, keepdims=True), 1e-6)
+    middle = _mid(xyz, SHOULDERS)
+
+    seen = np.stack([visibility[:, [pair[side] for pair in HAND_PAIRS[:3]]].mean(axis=1) for side in (0, 1)])
+    trust = np.clip((seen - HIDDEN) / (SEEN - HIDDEN), 0, 1)
+    out = xyz.copy()
+    for side, other in ((0, 1), (1, 0)):
+        # Keep the guess when the other hand is no better.
+        keep = np.where(seen[side] < seen[other], np.maximum(trust[side], 1 - trust[other]), 1.0)[:, None]
+        for pair in HAND_PAIRS:
+            near = xyz[:, pair[other]]
+            mirrored = near - 2 * np.sum((near - middle) * across, axis=1, keepdims=True) * across
+            out[:, pair[side]] = keep * xyz[:, pair[side]] + (1 - keep) * mirrored
+    return out
+
+
 # Each joint is the average of these MediaPipe landmarks.
 LANDMARKS = {
     Joint.HEAD: (7, 8),  # between the ears
@@ -153,6 +182,7 @@ def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFr
         raise ValueError("No body was found in the clip")
     seconds, xyz, visibility = _to_arrays(frames)
     xyz = _to_origin(_scale(_face_forward(_level(xyz)), stature_cm))
+    xyz = _mirror_hidden_hand(xyz, visibility)
     joints = _joints(_smooth(seconds, xyz))
     return [
         PoseFrame(
