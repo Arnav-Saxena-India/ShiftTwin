@@ -12,7 +12,7 @@ Draft for 3 minutes. Check the time limit with the organisers.
 | 1:35 | The station rearranges itself | "It doesn't just flag the risk. It shows you what to move." |
 | 1:50 | The same shift again, under the limit | "Same worker, same work, different station." |
 | 2:10 | The printed report | "One page the safety manager can act on." |
-| 2:30 | Our measured error against the tape measure | "Here's how accurate it is, and where it isn't." |
+| 2:30 | The warnings beside the CCTV numbers | "The camera gives a first guess. You check every number before we use it." |
 | 2:50 | Tagline | "Fix the workstation, not the worker." |
 
 **Say** "we lowered the load on the back". That is what we can show.

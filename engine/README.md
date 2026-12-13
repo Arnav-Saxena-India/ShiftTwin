@@ -59,7 +59,7 @@ posture. If no layout gets there, it recommends the one that comes closest.
 ## What has not
 
 - **Postures have not been compared with real people.** How awkward each joint
-  feels is our own choice. The six CCTV clips are the first chance to check it.
+  feels is our own choice. Nobody has checked it against real people yet.
 - **How much work it is to move something** is also our own scale. It isn't money
   or time.
 - REBA leaves out side bending, raised shoulders and supported arms.

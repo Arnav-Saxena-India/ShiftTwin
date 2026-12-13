@@ -31,10 +31,10 @@ Everyone works on the same step at the same time.
 
 | Step | Prayag | Rishabh | Arnab | Veer |
 |---|---|---|---|---|
-| **1. Basics** | LiFFT and NIOSH (done) | Read a CCTV clip, level and scale the body | Turn site limits into ranges | Update the deck, record 6 CCTV clips |
-| **2. Core** | Posture, REBA, replay (done) | Find lifts, measure the station | Explain the fix in English | Tape-measure results, competitor check |
-| **3. Join** | Layout search, live scores on the site (done) | Confidence and warnings, test on 6 clips | Put the API and site online | Ergonomist check, demo script |
-| **4. Polish** | Compare postures with the CCTV clips | Awkward footage: dark, crowded, blocked view | Hindi, fine-tune on Adaption | Rehearse, record a backup demo |
+| **1. Basics** | LiFFT and NIOSH (done) | Read a CCTV clip, level and scale the body | Turn site limits into ranges | Update the deck, find internet clips |
+| **2. Core** | Posture, REBA, replay (done) | Find lifts, measure the station | Explain the fix in English | Body sizes, competitor check |
+| **3. Join** | Layout search, live scores on the site (done) | Confidence and warnings, test on internet clips | Put the API and site online | Ergonomist check, demo script |
+| **4. Polish** | Check the demo from start to finish | Awkward footage: dark, crowded, blocked view | Hindi, fine-tune on Adaption | Rehearse, record a backup demo |
 
 At the end of each step, everyone opens a pull request and we run the whole app
 together once.
@@ -46,7 +46,7 @@ angle from CCTV. Never cut the replay or the optimiser. They are the demo.
 
 | From | To | What | Until it arrives |
 |---|---|---|---|
-| Veer | Rishabh | 6 CCTV clips with tape-measure numbers | Use the synthetic lift in the tests |
+| Veer | Rishabh | 2 or 3 internet clips | Use the synthetic lift in the tests |
 | Veer | Prayag | Body sizes with a source | Use `contracts/examples/population.json` |
 | Rishabh | Prayag | Measured layouts | Use `contracts/examples/lift_task.json` |
 | Prayag | Arnab | Real results to explain | Use `contracts/examples/optimise_result.json` |

@@ -27,7 +27,7 @@ Team T37 · HealthTech Buildathon · Track 04, Catching Injuries Before They Hap
 | [`web/`](web) | The website, the 3D replay and the report | Prayag |
 | [`api/`](api) | Stores stations and joins the modules | Arnab |
 | [`contracts/`](contracts) | The data shapes everyone shares | Prayag |
-| [`docs/`](docs) | Deck, research, test clips, validation and pitch | Veer |
+| [`docs/`](docs) | Deck, research, validation and pitch | Veer |
 
 **New here?** Read [TEAM.md](TEAM.md) for your tasks, then
 [CONTRIBUTING.md](CONTRIBUTING.md) to set up your fork.
