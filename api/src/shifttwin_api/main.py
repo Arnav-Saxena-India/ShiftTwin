@@ -91,5 +91,9 @@ def optimise_station(station_id: str, store: Db) -> Station:
             task=station.task, population=station.population, limits=station.limits
         )
     )
+    # The search takes seconds. If someone edited or deleted the station meanwhile,
+    # saving now would undo their change.
+    if found(store, station_id).model_dump(exclude={"result"}) != station.model_dump(exclude={"result"}):
+        raise HTTPException(409, "Someone changed this station during the search. Please run it again.")
     store.save(station)
     return station

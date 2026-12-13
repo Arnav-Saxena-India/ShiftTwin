@@ -43,7 +43,8 @@ _AT_MOST = re.compile(r"at most|\bmax(?:imum)?\b|up to|within|or less|or lower")
 _AT_LEAST = re.compile(r"at least|\bmin(?:imum)?\b|or more|or higher")
 _UPPER = re.compile(r"above|higher than|taller than|\bover\b|more than|further than|farther than|beyond|exceed")
 _LOWER = re.compile(r"below|beneath|under|lower than|less than|closer than")
-_NOT = re.compile(r"\b(?:can'?t|cannot|can not|not|never|nothing|no|mustn'?t|shouldn'?t|don'?t|won'?t)\b")
+# Any "n't" word (isn't, doesn't, aren't...), plus the common ones typed without the apostrophe.
+_NOT = re.compile(r"n't\b|\b(?:not|never|nothing|no|cannot|cant|dont|wont|isnt|doesnt|arent|shouldnt|mustnt)\b")
 
 
 def _cm(value: str, unit: str | None) -> float:
@@ -163,12 +164,23 @@ _SYSTEM = (
 )
 
 
+def _grounded(parsed: ParsedLimits, text: str, task: LiftTask) -> bool:
+    """Every number in the limits was said, is today's layout, or ends a default
+    range. The optimiser treats these as walls, so a guessed one is never used."""
+    known = {_cm(value, unit) for value, unit in _NUMBER.findall(text.lower())}
+    known |= set(task.layout.model_dump().values()) | {end for span in DEFAULT.values() for end in span}
+    known |= {getattr(r, k) for f in Layout.model_fields.values() for r in f.metadata for k in ("ge", "le") if hasattr(r, k)}
+    spans = [span for _, span in parsed.limits if span is not None]
+    return all(any(abs(n - k) <= 0.5 for k in known) for s in spans for n in (s.min, s.max))
+
+
 def _from_model(text: str, task: LiftTask) -> ParsedLimits | None:
     try:
         answer = ask_json(_SYSTEM.format(layout=task.layout.model_dump_json()), text)
-        return ParsedLimits.model_validate(answer | {"written_by": "model"})
+        parsed = ParsedLimits.model_validate(answer | {"written_by": "model"})
     except (ModelUnavailable, ValidationError, TypeError):
         return None
+    return parsed if _grounded(parsed, text, task) else None
 
 
 def parse_limits(text: str, task: LiftTask) -> ParsedLimits:
