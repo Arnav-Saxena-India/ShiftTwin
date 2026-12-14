@@ -38,7 +38,7 @@ interface Options {
 }
 
 export const BOX = { depth: 0.26, height: 0.22, width: 0.28 };
-const TONES = { before: new THREE.Color("#e8693a"), after: new THREE.Color("#3dae96") };
+export const TONES = { before: new THREE.Color("#e8693a"), after: new THREE.Color("#3dae96") };
 const rad = THREE.MathUtils.degToRad;
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
@@ -191,7 +191,7 @@ class Station {
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** A drawing-style dimension: a thin line with a tick at each end. */
-class Dimension {
+export class Dimension {
   readonly group = new THREE.Group();
   readonly middle = new THREE.Vector3();
   private line: THREE.Mesh;

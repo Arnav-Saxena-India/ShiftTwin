@@ -14,21 +14,27 @@ import { StationStage } from "@/components/StationStage";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Segmented } from "@/components/ui/Segmented";
-import type { Candidate, OptimiseResult, Station } from "@/contracts/types";
+import type { Candidate, Layout, OptimiseResult, Station } from "@/contracts/types";
 import { useShift } from "@/hooks/useShift";
 import { useStation } from "@/hooks/useStation";
 import { deleteStation, searchStation } from "@/lib/api";
+import type { ClipView } from "@/lib/clipScene";
 import { cn } from "@/lib/cn";
 import { clock, number, percent } from "@/lib/format";
 import { recorded } from "@/lib/searchReel";
 import {
   crossesAt,
+  liftsOf,
   loadShare,
   resultFits,
   stageView,
+  stationFor,
   totalLifts,
+  whoToAsk,
+  withLift,
   workerIn,
   worst,
+  type Lift,
 } from "@/lib/station";
 import { Factors } from "./Factors";
 import { FixPanel } from "./FixPanel";
@@ -36,20 +42,48 @@ import { LimitsPanel } from "./LimitsPanel";
 import { ScoreTiles } from "./ScoreTiles";
 
 interface Props {
+  /** The station as it is for the person called `label`. */
   station: Station;
+  /** The station with everyone in it. */
+  whole: Station;
+  lifts: Lift[];
+  label: string;
+  onChoose: (label: string) => void;
   live: boolean;
-  onUpdate: (station: Station) => void;
+  onUpdate: (whole: Station) => void;
 }
 
 export function Studio({ id }: { id: string }) {
   const [state, update] = useStation(id);
   if (state.status !== "ready") return <StationMessage state={state} />;
-  const props = { station: state.station, live: state.live, onUpdate: update };
+  return <Everyone whole={state.station} live={state.live} onUpdate={update} />;
+}
+
+/** A clip can show several people. The page is about one of them at a time. */
+function Everyone(shared: Pick<Props, "whole" | "live" | "onUpdate">) {
+  const { whole } = shared;
+  const [chosen, setChosen] = useState(whole.clip?.lift_by ?? "");
+  const lifts = useMemo(() => liftsOf(whole), [whole]);
+  const lift = lifts.find((l) => l.label === chosen) ?? lifts[0];
+  const station = useMemo(() => stationFor(whole, lift), [whole, lift]);
+  const props = { ...shared, station, lifts, label: lift.label, onChoose: setChosen };
   // A result for some other layout is never shown as if it were this station's.
-  return resultFits(state.station) ? (
-    <Scored {...props} result={state.station.result!} />
+  return resultFits(station) ? (
+    <Scored {...props} result={station.result!} />
   ) : (
     <Unscored {...props} />
+  );
+}
+
+function WhoseLift({ lifts, label, onChoose }: Pick<Props, "lifts" | "label" | "onChoose">) {
+  return (
+    <Segmented
+      dark
+      label="Whose lift to look at"
+      value={label}
+      onChange={onChoose}
+      options={lifts.map((l) => ({ value: l.label, label: l.label }))}
+    />
   );
 }
 
@@ -73,12 +107,23 @@ function Title({ station, sample }: { station: Station; sample: boolean }) {
 const STAGE =
   "h-[420px] rounded-card border border-ink-700 bg-ink-950/40 sm:h-[480px] lg:h-[min(62svh,620px)]";
 
-type Side = "clip" | "before" | "after" | "picked";
+type Side = "before" | "after" | "picked";
 
-function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseResult }) {
-  const { task } = station;
-  const [side, setSide] = useState<Side>(station.clip ? "clip" : "before");
-  const [who, setWho] = useState(result.before.worst_worker);
+function Scored({
+  station,
+  whole,
+  lifts,
+  label,
+  onChoose,
+  result,
+  live,
+  onUpdate,
+}: Props & { result: OptimiseResult }) {
+  const { task, clip } = station;
+  const [side, setSide] = useState<Side>("before");
+  const [height, setHeight] = useState(result.before.worst_worker);
+  // People in a clip have their own heights, so there it is always the worst-off.
+  const who = clip ? result.before.worst_worker : height;
   const [picked, setPicked] = useState<Candidate | null>(null);
   const shift = useShift(task.shift_hours, 14);
 
@@ -89,22 +134,50 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
   const damage = choice?.damage ?? scored!.shift.damage;
 
   const view = useMemo(
-    () => stageView(task, layout, worker, side === "after" || side === "picked" ? "after" : "before", scored),
+    () => stageView(task, layout, worker, side === "before" ? "before" : "after", scored),
     [task, layout, worker, side, scored],
   );
   const share = loadShare(damage, shift.hour / task.shift_hours);
   const crossing = crossesAt(damage, task.shift_hours);
   const past = crossing !== null && shift.hour >= crossing;
 
+  const layouts = useMemo(() => {
+    if (side === "before") return undefined;
+    const better = lifts.filter(resultFits).map((l) => [l.label, l.result!.after.layout]);
+    return { ...Object.fromEntries(better), [label]: layout } as Record<string, Layout>;
+  }, [side, lifts, label, layout]);
+  const clipView: ClipView = {
+    layouts,
+    measured: { label, layout },
+    tone: side === "before" ? "before" : "after",
+    speed: shift.playing ? 2.5 : 1,
+    // Before the shift starts, the spines show how far each back is bent.
+    loads: shift.hour
+      ? Object.fromEntries(
+          lifts.filter(resultFits).map((l) => {
+            const theirs = side === "before" ? l.result!.before : l.result!.after;
+            const dose = l.label === label ? damage : worst(theirs).shift.damage;
+            return [l.label, loadShare(dose, shift.hour / task.shift_hours)];
+          }),
+        )
+      : undefined,
+  };
+
   const pick = useCallback((candidate: Candidate) => {
     setPicked(candidate);
     setSide("picked");
   }, []);
 
+  const choose = (next: string) => {
+    setPicked(null);
+    if (side === "picked") setSide("after");
+    onChoose(next);
+  };
+
   const update = (next: Station) => {
     setPicked(null);
     setSide("after");
-    onUpdate(next);
+    onUpdate(withLift(whole, { ...next, label }));
     window.scrollTo({ top: 0 });
   };
 
@@ -113,11 +186,17 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
   const replay = async () => {
     setProblem(null);
     try {
-      const next = await watch(task, station.population, false, async (tell) => {
-        if (live) return searchStation(station.id, tell);
-        recorded(result).forEach(tell);
-        return result;
-      });
+      const next = await watch(
+        task,
+        station.population,
+        false,
+        async (tell) => {
+          if (live) return searchStation(station.id, tell, whoToAsk(whole, label));
+          recorded(result).forEach(tell);
+          return result;
+        },
+        lifts.length > 1 ? label : undefined,
+      );
       update({ ...station, result: next });
     } catch (error) {
       setProblem((error as Error).message);
@@ -138,18 +217,18 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
                 value={side}
                 onChange={setSide}
                 options={[
-                  ...(station.clip ? [{ value: "clip" as const, label: "Your clip" }] : []),
                   { value: "before", label: "Today", dot: "#e8693a" },
                   { value: "after", label: "Suggested", dot: "#3dae96" },
                   ...(picked ? [{ value: "picked" as const, label: "Your pick" }] : []),
                 ]}
               />
-              {side !== "clip" && (
+              {clip && lifts.length > 1 && <WhoseLift lifts={lifts} label={label} onChoose={choose} />}
+              {!clip && (
                 <Segmented
                   dark
                   label="Height of the worker"
                   value={who}
-                  onChange={setWho}
+                  onChange={setHeight}
                   options={result.before.workers.map(({ worker: w }) => ({
                     value: w.label,
                     label: `${w.stature_cm} cm`,
@@ -157,11 +236,13 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
                 />
               )}
             </div>
-            {side === "clip" && station.clip ? (
+            {clip ? (
               <>
-                <ClipStage clip={station.clip} className={STAGE} />
+                <ClipStage clip={clip} view={clipView} chosen={label} className={STAGE} />
                 <p className="pointer-events-none absolute inset-x-0 bottom-0 px-4 py-3 text-sm text-bone-dim">
-                  Your clip in 3D. The scores below are for {station.clip.lift_by}&apos;s lift.
+                  {side === "before"
+                    ? "Your clip in 3D, as it was filmed."
+                    : "The same clip with the stations moved. This part is worked out, not filmed."}
                 </p>
               </>
             ) : (
@@ -181,10 +262,7 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
             <div className="flex items-center justify-between gap-4">
               <button
                 type="button"
-                onClick={() => {
-                  if (side === "clip") setSide("before");
-                  shift.toggle();
-                }}
+                onClick={shift.toggle}
                 className="flex h-12 items-center gap-2.5 rounded-full bg-before-lit pr-5 pl-4 font-medium whitespace-nowrap text-ink-950 transition-transform active:scale-[0.98]"
               >
                 {shift.playing ? (
@@ -210,10 +288,7 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
                 max={task.shift_hours}
                 step={0.05}
                 value={shift.hour}
-                onChange={(e) => {
-                  if (side === "clip") setSide("before");
-                  shift.seek(Number(e.target.value));
-                }}
+                onChange={(e) => shift.seek(Number(e.target.value))}
                 style={
                   {
                     "--fill": `${(shift.hour / task.shift_hours) * 100}%`,
@@ -243,13 +318,20 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
       </section>
 
       <div className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6 sm:py-8">
+        {lifts.length > 1 && (
+          <h2 className="text-2xl font-semibold" aria-live="polite">
+            {label}&apos;s lift
+          </h2>
+        )}
         <ScoreTiles before={result.before} after={result.after} picked={choice} />
 
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <FixPanel station={station} />
           <LimitsPanel
-            key={JSON.stringify(station.limits)}
+            key={label + JSON.stringify(station.limits)}
             station={station}
+            whole={whole}
+            label={label}
             live={live}
             onUpdate={update}
           />
@@ -292,7 +374,7 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <Card
             title="Who it works for"
-            note="Back load over the shift by body height. Choose one to put them on the stage."
+            note={`Back load over the shift by body height.${clip ? "" : " Choose one to put them on the stage."}`}
           >
             <Dumbbells
               max={Math.max(1.1, ...result.before.workers.map((w) => loadShare(w.shift.damage) * 1.06))}
@@ -310,8 +392,8 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
                 before: loadShare(load.damage),
                 after: loadShare(workerIn(result.after, w.label).shift.damage),
                 shown: percent,
-                on: who === w.label,
-                onClick: () => setWho(w.label),
+                on: !clip && who === w.label,
+                onClick: clip ? undefined : () => setHeight(w.label),
               }))}
             />
           </Card>
@@ -338,7 +420,7 @@ function Reading({ label, value, className = "" }: { label: string; value: strin
   );
 }
 
-function Unscored({ station, live, onUpdate }: Props) {
+function Unscored({ station, whole, lifts, label, onChoose, live, onUpdate }: Props) {
   const { task, population } = station;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -353,8 +435,26 @@ function Unscored({ station, live, onUpdate }: Props) {
     setBusy(true);
     setMessage(null);
     try {
-      const result = await watch(task, population, false, (tell) => searchStation(station.id, tell));
-      onUpdate({ ...station, result });
+      const search = (who: string) => (tell: Parameters<typeof searchStation>[1]) =>
+        searchStation(station.id, tell, whoToAsk(whole, who));
+      let next = whole;
+      const waiting = lifts.filter((l) => l.label !== label && !resultFits(l));
+      const result = await watch(
+        task,
+        population,
+        false,
+        search(label),
+        lifts.length > 1 ? label : undefined,
+        waiting.map((l) => ({
+          label: l.label,
+          search: async () => {
+            const found = await search(l.label)(() => {});
+            next = withLift(next, { ...l, result: found });
+            return found;
+          },
+        })),
+      );
+      onUpdate(withLift(next, { ...station, label, result }));
       window.scrollTo({ top: 0 });
     } catch (error) {
       setMessage((error as Error).message);
@@ -368,8 +468,13 @@ function Unscored({ station, live, onUpdate }: Props) {
       <section className="graph-dark text-bone">
         <div className="mx-auto max-w-7xl px-4 pt-8 pb-8 sm:px-6">
           <Title station={station} sample={false} />
+          {lifts.length > 1 && (
+            <div className="mt-5">
+              <WhoseLift lifts={lifts} label={label} onChoose={onChoose} />
+            </div>
+          )}
           {station.clip ? (
-            <ClipStage clip={station.clip} className={cn("mt-5", STAGE)} />
+            <ClipStage clip={station.clip} chosen={label} className={cn("mt-5", STAGE)} />
           ) : (
             <StationStage
               view={view}
@@ -383,11 +488,11 @@ function Unscored({ station, live, onUpdate }: Props) {
       </section>
       <div className="mx-auto max-w-7xl space-y-4 px-4 py-8 sm:px-6">
         <Card
-          title="This station hasn't been scored yet"
+          title={`${lifts.length > 1 ? `${label}'s lift` : "This station"} hasn't been scored yet`}
           note="Scoring repeats the lift over the whole shift and tries other layouts inside your limits."
         >
           <Button onClick={score} disabled={busy || !live}>
-            {busy ? "Searching…" : "Score this station"}
+            {busy ? "Searching…" : lifts.length > 1 ? "Score it" : "Score this station"}
           </Button>
           <p role="status" className="mt-3 max-w-prose text-sm text-text-dim empty:hidden">
             {message}

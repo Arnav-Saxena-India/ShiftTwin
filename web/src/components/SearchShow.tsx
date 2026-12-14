@@ -9,10 +9,20 @@ import { clock, index, number, percent } from "@/lib/format";
 import { SearchReel, type Act, type Reading } from "@/lib/searchReel";
 import { changeText, loadShare, stillHigh, totalLifts, withUnit, worst } from "@/lib/station";
 
+/** Someone else in the clip, whose lift is searched straight after the first. */
+export interface NextSearch {
+  label: string;
+  search: () => Promise<OptimiseResult>;
+}
+
 interface Job {
   task: LiftTask;
   population: Worker[];
   updates: SearchUpdate[];
+  /** Whose lift this is, when there are several people. */
+  who?: string;
+  /** Everyone else. Undefined while it runs, and null if it didn't work. */
+  others: { label: string; result?: OptimiseResult | null }[];
   /** Called when the viewer has seen enough. The search itself carries on. */
   close: () => void;
 }
@@ -27,15 +37,37 @@ type Search = (tell: (update: SearchUpdate) => void) => Promise<OptimiseResult>;
  *
  * It resolves once there is a result and the viewer has moved on, and fails when
  * the search does. `stay` keeps the last screen up while another page loads.
+ * `next` is searched meanwhile, and shows up next to the answer. It can fail on
+ * its own: the station's page then says that this person isn't scored.
  */
 export function useSearchShow() {
   const [job, setJob] = useState<Job | null>(null);
   const watch = useCallback(
-    async (task: LiftTask, population: Worker[], stay: boolean, search: Search) => {
+    async (
+      task: LiftTask,
+      population: Worker[],
+      stay: boolean,
+      search: Search,
+      who?: string,
+      next: NextSearch[] = [],
+    ) => {
       const updates: SearchUpdate[] = [];
-      const closed = new Promise<void>((close) => setJob({ task, population, updates, close }));
+      const others = next.map(({ label }) => ({ label }));
+      const closed = new Promise<void>((close) =>
+        setJob({ task, population, updates, close, who, others }),
+      );
       try {
         const result = await search((update) => updates.push(update));
+        for (const other of next) {
+          const found = await other.search().catch(() => null);
+          setJob(
+            (old) =>
+              old && {
+                ...old,
+                others: old.others.map((o) => (o.label === other.label ? { ...o, result: found } : o)),
+              },
+          );
+        }
         await closed;
         if (!stay) setJob(null);
         return result;
@@ -51,7 +83,7 @@ export function useSearchShow() {
 
 const SLOW = 12; // seconds before we say why nothing is moving yet
 
-function SearchShow({ task, population, updates, close }: Job) {
+function SearchShow({ task, population, updates, who, others, close }: Job) {
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -144,7 +176,10 @@ function SearchShow({ task, population, updates, close }: Job) {
         <header className="flex items-start justify-between gap-4 px-4 pt-4 sm:px-8 sm:pt-6">
           <div>
             <h2 className="text-xl font-semibold sm:text-3xl">
-              {act === "today" ? "One whole shift, the way it is today" : "Every figure is a different layout"}
+              {who && `${who}: `}
+              {act === "today"
+                ? `${who ? "one" : "One"} whole shift, the way it is today`
+                : `${who ? "every" : "Every"} figure is a different layout`}
             </h2>
             <p className="mt-1 text-sm text-bone-dim sm:text-base">
               {act === "today"
@@ -201,7 +236,7 @@ function SearchShow({ task, population, updates, close }: Job) {
 
       {result && (
         <div className="absolute inset-0 grid overflow-y-auto max-lg:pt-[41dvh] lg:grid-cols-[58fr_42fr] lg:items-center">
-          <Answer result={result} task={task} leaving={left} onLeave={leave} />
+          <Answer result={result} task={task} who={who} others={others} leaving={left} onLeave={leave} />
         </div>
       )}
     </dialog>
@@ -234,11 +269,15 @@ function Stat({
 function Answer({
   result,
   task,
+  who,
+  others,
   leaving,
   onLeave,
 }: {
   result: OptimiseResult;
   task: LiftTask;
+  who?: string;
+  others: Job["others"];
   leaving: boolean;
   onLeave: () => void;
 }) {
@@ -254,6 +293,7 @@ function Answer({
 
   return (
     <div className="px-4 pb-8 transition delay-300 duration-500 sm:px-8 starting:translate-y-3 starting:opacity-0 lg:col-start-2 lg:pr-14">
+      {who && <p className="mb-2 font-medium text-after-lit">{who}</p>}
       <h2 className="text-3xl font-semibold sm:text-5xl">
         {changes.length
           ? `Best of ${number(layouts_tested)} layouts`
@@ -284,8 +324,34 @@ function Answer({
         </ul>
       )}
 
+      {others.map(({ label, result: theirs }) => (
+        <p
+          key={label}
+          role="status"
+          className="mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-ink-700 px-4 py-3"
+        >
+          <span className="text-[15px]">{label}, back load</span>
+          {theirs ? (
+            <span className="font-display text-lg tabular-nums">
+              <span className="text-before-lit">{share(theirs.before)}</span>
+              <span className="text-bone-dim"> → </span>
+              <span className="text-after-lit">{share(theirs.after)}</span>
+            </span>
+          ) : (
+            <span className={cn("text-[15px] text-bone-dim", theirs === undefined && "animate-pulse")}>
+              {theirs === undefined ? "Searching now…" : "We couldn't work this one out"}
+            </span>
+          )}
+        </p>
+      ))}
+
       <Button autoFocus look="accent" className="mt-7" disabled={leaving} onClick={onLeave}>
-        {leaving ? "Opening…" : "See it on the station"} <ArrowRight className="size-4" />
+        {leaving
+          ? others.some((o) => o.result === undefined)
+            ? "Finishing the others…"
+            : "Opening…"
+          : "See it on the station"}{" "}
+        <ArrowRight className="size-4" />
       </Button>
       <p className="mt-4 text-xs text-bone-dim">
         {number(layouts_tested * before.workers.length)} shifts of {number(totalLifts(task))} lifts worked

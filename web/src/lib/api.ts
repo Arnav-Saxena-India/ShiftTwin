@@ -113,12 +113,15 @@ export const updateStation = (id: string, input: StationInput) =>
 export const deleteStation = (id: string) =>
   call<void>(`/stations/${id}`, { method: "DELETE" });
 
-/** Searches for a better layout, and passes on every round while it runs. */
+/** Searches for a better layout, and passes on every round while it runs. `who`
+    is someone else in the clip, instead of the station's own lift. */
 export async function searchStation(
   id: string,
   onUpdate: (update: SearchUpdate) => void,
+  who?: string,
 ): Promise<OptimiseResult> {
-  const response = await ask(`/stations/${id}/search`, { method: "POST" }, 120);
+  const query = who ? `?who=${encodeURIComponent(who)}` : "";
+  const response = await ask(`/stations/${id}/search${query}`, { method: "POST" }, 120);
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
   let text = "";
   for (;;) {
@@ -135,6 +138,29 @@ export async function searchStation(
     }
     if (done) throw new ApiError("The search stopped early. Please try again.", 0);
   }
+}
+
+/** The furthest anyone here can reach, in cm, or null if everyone can already do
+    this lift. A clip shows one person, and someone shorter may not reach as far. */
+export async function furthestReach(
+  task: Station["task"],
+  population: Station["population"],
+): Promise<number | null> {
+  const { pick_distance_cm: pick, place_distance_cm: place } = task.layout;
+  for (let cap = Math.max(pick, place); cap >= 30; cap -= 3) {
+    const layout = {
+      ...task.layout,
+      pick_distance_cm: Math.min(pick, cap),
+      place_distance_cm: Math.min(place, cap),
+    };
+    try {
+      await call("/engine/assess", send("POST", { task: { ...task, layout }, population }));
+      return cap < Math.max(pick, place) ? cap : null;
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 422)) throw error;
+    }
+  }
+  return null;
 }
 
 export const readLimits = (text: string, task: Station["task"]) =>

@@ -15,10 +15,17 @@ const MAX_MB = 30;
     point that the user checks, never a final answer. */
 export function VideoPicker({
   video,
+  who,
+  onChoose,
   onMeasured,
+  onResized,
 }: {
   video: RefObject<HTMLVideoElement | null>;
-  onMeasured: (measurement: VideoMeasurement, clip: Clip | null) => void;
+  who: string;
+  onChoose: (label: string) => void;
+  /** What we found for each person in a new clip. Whoever is seen lifting first leads. */
+  onMeasured: (found: Record<string, VideoMeasurement>, lead: string, clip: Clip | null) => void;
+  onResized: (label: string, measurement: VideoMeasurement, clip: Clip | null) => void;
 }) {
   const id = useId();
   const [stature, setStature] = useState(165);
@@ -41,10 +48,13 @@ export function VideoPicker({
     try {
       const people = await measureVideo(file, stature);
       setFound({ clip: file, people });
-      // Whoever was seen lifting comes first. The user can pick someone else.
-      const first = people.people.find((p) => p.measurement.lifts_seen > 0) ?? people.people[0];
+      const lead = (people.people.find((p) => p.measurement.lifts_seen > 0) ?? people.people[0]).label;
       const heights = Object.fromEntries(people.people.map((p) => [p.label, p.stature_cm]));
-      onMeasured(first.measurement, clipOf(people, heights, first.label));
+      onMeasured(
+        Object.fromEntries(people.people.map((p) => [p.label, p.measurement])),
+        lead,
+        clipOf(people, heights, lead),
+      );
     } catch (error) {
       setProblem((error as Error).message);
     } finally {
@@ -108,7 +118,9 @@ export function VideoPicker({
           clip={found.clip}
           found={found.people}
           video={video}
-          onMeasured={onMeasured}
+          who={who}
+          onChoose={onChoose}
+          onResized={onResized}
         />
       )}
       <p className="text-sm text-text-dim">

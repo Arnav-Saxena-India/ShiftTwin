@@ -1,7 +1,10 @@
 import type {
   Assessment,
   Layout,
+  LayoutLimits,
   LiftTask,
+  OptimiseResult,
+  PersonLift,
   Station,
   Worker,
   WorkerAssessment,
@@ -86,8 +89,44 @@ export const totalLifts = (task: LiftTask) => Math.round(task.lifts_per_hour * t
 export const sameLayout = (a: Layout, b: Layout) =>
   FIELDS.every((f) => Math.abs(a[f] - b[f]) < 0.5);
 
+/** One person's lift at a station. A clip can show several people lifting. */
+export interface Lift {
+  /** Who it is in the clip. Empty when the station was measured by hand. */
+  label: string;
+  task: LiftTask;
+  limits?: LayoutLimits;
+  result?: OptimiseResult | null;
+}
+
+/** Everyone who lifts here, in the order the clip numbers them. */
+export const liftsOf = (station: Station): Lift[] =>
+  [
+    { label: station.clip?.lift_by ?? "", task: station.task, limits: station.limits, result: station.result },
+    ...(station.others ?? []),
+  ].sort((a, b) => a.label.localeCompare(b.label));
+
+const isMain = (station: Station, label: string) => !station.others?.some((o) => o.label === label);
+
+/** The station as it is for one person, so that every panel can show anyone's lift. */
+export const stationFor = (station: Station, { task, limits, result }: Lift): Station => ({
+  ...station,
+  task,
+  limits,
+  result,
+});
+
+/** Puts one person's lift back into the station that everyone shares. */
+export function withLift(station: Station, { label, task, limits, result }: Lift): Station {
+  if (isMain(station, label)) return { ...station, task, limits, result };
+  const others = station.others!.map((o) => (o.label === label ? { label, task, limits, result } : o));
+  return { ...station, others: others as [PersonLift] };
+}
+
+/** Who to ask the API about. The station's own lift has no name there. */
+export const whoToAsk = (station: Station, label: string) => (isMain(station, label) ? undefined : label);
+
 /** True when the result was worked out for this station and not borrowed. */
-export const resultFits = (station: Station) =>
+export const resultFits = (station: Pick<Station, "task" | "result">) =>
   !!station.result && sameLayout(station.result.before.layout, station.task.layout);
 
 /** A conveyor can't be moved much, so whichever end is at working height gets

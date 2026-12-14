@@ -69,7 +69,7 @@ export function StationList() {
 }
 
 function StationCard({ station }: { station: Station }) {
-  const { task, population, site, name } = station;
+  const { task, population, site, name, others = [] } = station;
   const result = resultFits(station) ? station.result! : null;
   const middle = population[Math.floor(population.length / 2)];
   const end = harderEnd(task.layout, result?.before);
@@ -83,6 +83,7 @@ function StationCard({ station }: { station: Station }) {
           <h2 className="text-2xl font-semibold">{name}</h2>
           <p className="mt-1 text-[15px] text-text-dim">
             {site && `${site}. `}
+            {others.length > 0 && `${others.length + 1} people, starting with ${station.clip?.lift_by}. `}
             {task.load_kg} kg, {number(totalLifts(task))} lifts a shift
           </p>
         </div>

@@ -39,33 +39,36 @@ const jumpTo = (player: HTMLVideoElement, seconds: number) => {
 };
 
 /**
- * Everyone we could follow in a clip. The user says whose lift to use and how
- * tall each person is. Nobody is named, and nobody is compared with anyone.
+ * Everyone we could follow in a clip. The user checks each person's numbers and
+ * says how tall they are. Nobody is named, and nobody is compared with anyone.
  */
 export function ClipPeople({
   clip,
   found,
   video,
-  onMeasured,
+  who,
+  onChoose,
+  onResized,
 }: {
   clip: File;
   found: PeopleMeasurement;
   /** The player, so that the 3D replay can keep time with it. */
   video: RefObject<HTMLVideoElement | null>;
-  onMeasured: (measurement: VideoMeasurement, clip: Clip | null) => void;
+  who: string;
+  onChoose: (label: string) => void;
+  /** Someone's height changed, and every distance of theirs with it. */
+  onResized: (label: string, measurement: VideoMeasurement, clip: Clip | null) => void;
 }) {
   const { people } = found;
+  const lead = people.find((p) => p.measurement.lifts_seen > 0);
   const [source, setSource] = useState<string | null>(null);
   const [now, setNow] = useState(0);
-  const [who, setWho] = useState(
-    () => (people.find((p) => p.measurement.lifts_seen > 0) ?? people[0]).label,
-  );
   const [heights, setHeights] = useState(() =>
     Object.fromEntries(people.map((p) => [p.label, p.stature_cm])),
   );
   const [postures, setPostures] = useState<Record<string, PostureTime>>({});
   const heading = useId();
-  const person = people.find((p) => p.label === who)!;
+  const person = people.find((p) => p.label === who) ?? people[0];
   const { measurement } = person;
   const boxed = people.some((p) => p.boxes.length > 0);
 
@@ -100,13 +103,15 @@ export function ClipPeople({
     };
   }, [people]);
 
-  const choose = (label: string, height: number) => {
-    const tall = { ...heights, [label]: height };
-    setWho(label);
+  const resize = (height: number) => {
+    const tall = { ...heights, [who]: height };
     setHeights(tall);
-    const next = people.find((p) => p.label === label)!;
     if (Object.values(tall).every((h) => h >= 120 && h <= 220))
-      onMeasured(atHeight(next.measurement, next.stature_cm, height), clipOf(found, tall, label));
+      onResized(
+        who,
+        atHeight(measurement, person.stature_cm, height),
+        clipOf(found, tall, (lead ?? people[0]).label),
+      );
   };
 
   const seek = (seconds: number) => {
@@ -124,7 +129,8 @@ export function ClipPeople({
         </h3>
         {people.length > 1 && (
           <p className="mt-1 text-sm text-text-dim">
-            Numbered from left to right. Choose whose lift to use for this station.
+            Numbered from left to right. Each person gets their own scores and their own better
+            layout. Choose one to check their numbers.
           </p>
         )}
       </div>
@@ -174,9 +180,9 @@ export function ClipPeople({
 
       {people.length > 1 && (
         <Segmented
-          label="Whose lift to use"
+          label="Whose numbers to check"
           value={who}
-          onChange={(label) => choose(label, heights[label])}
+          onChange={onChoose}
           options={people.map((p) => ({ value: p.label, label: p.label }))}
         />
       )}
@@ -185,7 +191,9 @@ export function ClipPeople({
         <p className="max-w-72 text-[15px]">
           {lifts > 0
             ? `Found ${lifts} ${lifts === 1 ? "lift" : "lifts"}. The numbers below are filled in. Please check them.`
-            : "We saw no lift here, so we can't fill in the numbers below. Please type them in."}
+            : lead
+              ? `We saw no lift here, so there is nothing to score for ${who}. They stay in the 3D view.`
+              : "We saw no lift here, so we can't fill in the numbers below. Please type them in."}
         </p>
         {people.length > 1 && (
           <div className="w-40">
@@ -195,7 +203,7 @@ export function ClipPeople({
               min={120}
               max={220}
               value={heights[who]}
-              onChange={(height) => choose(who, height)}
+              onChange={resize}
             />
           </div>
         )}

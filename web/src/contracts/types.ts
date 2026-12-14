@@ -291,7 +291,7 @@ export interface Clip {
    */
   people: [Movement] | [Movement, Movement] | [Movement, Movement, Movement];
   /**
-   * Label of the person whose lift this station is
+   * Label of the person whose lift the station's own `task` is
    */
   lift_by: string;
 }
@@ -481,6 +481,33 @@ export interface PoseFrame {
   visibility: number;
 }
 /**
+ * Someone else's lift at the same station, from the same clip. It is searched
+ * and scored on its own, like the station's `task`.
+ *
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "PersonLift".
+ */
+export interface PersonLift {
+  /**
+   * Who it is in the clip, such as Worker 2
+   */
+  label: string;
+  task: LiftTask;
+  limits?: LayoutLimits2;
+  result?: OptimiseResult | null;
+}
+/**
+ * What the site allows. A missing field means the engine's default range.
+ * To fix a value in place, set min equal to max.
+ */
+export interface LayoutLimits2 {
+  pick_height_cm?: Range | null;
+  pick_distance_cm?: Range | null;
+  place_height_cm?: Range | null;
+  place_distance_cm?: Range | null;
+  turn_deg?: Range | null;
+}
+/**
  * One person's frames from a clip. They don't have to be lifting.
  *
  * This interface was referenced by `ShiftTwin`'s JSON-Schema
@@ -618,8 +645,12 @@ export interface Station {
    * @minItems 1
    */
   population: [Worker, ...Worker[]];
-  limits?: LayoutLimits2;
+  limits?: LayoutLimits3;
   clip?: Clip | null;
+  /**
+   * @maxItems 2
+   */
+  others?: [] | [PersonLift] | [PersonLift, PersonLift];
   id: string;
   created_at: string;
   result?: OptimiseResult | null;
@@ -628,7 +659,7 @@ export interface Station {
  * What the site allows. A missing field means the engine's default range.
  * To fix a value in place, set min equal to max.
  */
-export interface LayoutLimits2 {
+export interface LayoutLimits3 {
   pick_height_cm?: Range | null;
   pick_distance_cm?: Range | null;
   place_height_cm?: Range | null;
@@ -647,14 +678,18 @@ export interface StationInput {
    * @minItems 1
    */
   population: [Worker, ...Worker[]];
-  limits?: LayoutLimits3;
+  limits?: LayoutLimits4;
   clip?: Clip | null;
+  /**
+   * @maxItems 2
+   */
+  others?: [] | [PersonLift] | [PersonLift, PersonLift];
 }
 /**
  * What the site allows. A missing field means the engine's default range.
  * To fix a value in place, set min equal to max.
  */
-export interface LayoutLimits3 {
+export interface LayoutLimits4 {
   pick_height_cm?: Range | null;
   pick_distance_cm?: Range | null;
   place_height_cm?: Range | null;

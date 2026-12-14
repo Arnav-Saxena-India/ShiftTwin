@@ -13,14 +13,15 @@ import type {
   Grip,
   Layout,
   LayoutLimits,
+  LiftTask,
   StationInput,
   VideoMeasurement,
   Worker,
 } from "@/contracts/types";
-import { createStation, samples, searchStation } from "@/lib/api";
+import { createStation, furthestReach, samples, searchStation } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { number } from "@/lib/format";
-import { FIELDS, FIELD_TEXT, stageView, withUnit, type Field } from "@/lib/station";
+import { FIELDS, FIELD_TEXT, stageView, totalLifts, withUnit, type Field } from "@/lib/station";
 import { VideoPicker } from "./VideoPicker";
 
 const SLIDER: Record<Field, [min: number, max: number]> = {
@@ -42,6 +43,28 @@ const UNSURE = 0.65;
 
 const STAGE = "graph-dark h-[380px] lg:h-[calc(100svh-7rem)] lg:max-h-[760px]";
 
+/** What the user can set for one person. The job's load and rate stand in until
+    this person gets their own. */
+interface Draft {
+  layout: Layout;
+  limits: LayoutLimits;
+  load?: number;
+  rate?: number;
+  /** The longest reach that everyone here can manage, when the clip showed more. */
+  reach?: number;
+}
+const BY_HAND = ""; // the draft that nobody in a clip belongs to
+
+// What the clip says, kept inside the slider.
+const read = (m: VideoMeasurement, f: Field) =>
+  Math.min(SLIDER[f][1], Math.max(SLIDER[f][0], Math.round(m[f].value)));
+
+/** With no lift in the clip every number is 0, so what the user typed stays. */
+const layoutFrom = (m: VideoMeasurement, typed: Layout): Layout =>
+  m.source === "video" && m.lifts_seen
+    ? (Object.fromEntries(FIELDS.map((f) => [f, read(m, f)])) as unknown as Layout)
+    : typed;
+
 const within = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max;
 
 export function StationEditor() {
@@ -53,84 +76,145 @@ export function StationEditor() {
   const [rate, setRate] = useState(60);
   const [hours, setHours] = useState(8);
   const [grip, setGrip] = useState<Grip>("fair");
-  const [layout, setLayout] = useState<Layout>(START);
-  const [limits, setLimits] = useState<LayoutLimits>({});
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({
+    [BY_HAND]: { layout: START, limits: {} },
+  });
   const [people, setPeople] = useState<Worker[]>(samples[0].population);
-  const [seen, setSeen] = useState<VideoMeasurement | null>(null);
+  const [seen, setSeen] = useState<Record<string, VideoMeasurement>>({});
   const [clip, setClip] = useState<Clip | null>(null);
+  const [who, setWho] = useState(BY_HAND);
   const [stage, setStage] = useState<"clip" | "sketch">("clip");
   const video = useRef<HTMLVideoElement>(null);
   const [busy, setBusy] = useState(false);
   const [show, watch] = useSearchShow();
   const [problem, setProblem] = useState<string | null>(null);
 
-  const task = useMemo(
-    () => ({
-      name: name.trim() || "New station",
-      load_kg: load,
-      lifts_per_hour: rate,
-      shift_hours: hours,
-      grip,
-      layout,
-    }),
-    [name, load, rate, hours, grip, layout],
-  );
+  const mine = way === "cctv" ? who : BY_HAND;
+  const draft = drafts[mine];
+  const { layout, limits } = draft;
+  const change = (patch: (old: Draft) => Partial<Draft>) =>
+    setDrafts((old) => ({ ...old, [mine]: { ...old[mine], ...patch(old[mine]) } }));
+
+  const taskFor = (d: Draft): LiftTask => ({
+    name: name.trim() || "New station",
+    load_kg: d.load ?? load,
+    lifts_per_hour: d.rate ?? rate,
+    shift_hours: hours,
+    grip,
+    layout: d.layout,
+  });
+  // Everyone seen lifting is scored. Without a 3D replay there is no way to show
+  // who is who, so then it is only the person on screen.
+  const lifting = Object.keys(seen).filter((label) => seen[label].lifts_seen > 0);
+  const main = way === "cctv" && clip ? clip.lift_by : mine;
+  const others = way === "cctv" && clip ? lifting.filter((label) => label !== main) : [];
+  const several = others.length > 0;
+  const idle = several && !lifting.includes(mine);
   const middle = people[Math.floor(people.length / 2)];
   const stature = within(middle.stature_cm, 120, 220) ? middle.stature_cm : 165;
   const drawn = useDeferredValue(layout);
   const view = useMemo(
     () =>
       stageView(
-        { ...task, layout: drawn },
+        // The stage depends on the layout alone, not on the load or the name.
+        { name: "", load_kg: 1, lifts_per_hour: 1, shift_hours: 1, layout: drawn },
         drawn,
         { label: "Middle", mass_kg: 62, stature_cm: stature },
         "before",
       ),
-    // The stage depends on the layout alone, not on the load or the name.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [drawn, stature],
   );
+  const clipView = useMemo(() => ({ measured: { label: mine, layout: drawn } }), [mine, drawn]);
 
   const replay = clip !== null && way === "cctv" && stage === "clip";
   const ok =
-    within(load, 0.5, 100) &&
-    within(rate, 1, 900) &&
+    [main, ...others].every((label) => {
+      const { load_kg, lifts_per_hour } = taskFor(drafts[label]);
+      return within(load_kg, 0.5, 100) && within(lifts_per_hour, 1, 900);
+    }) &&
     within(hours, 0.5, 12) &&
     people.every((p) => within(p.stature_cm, 120, 220) && within(p.mass_kg, 30, 200));
-  // What the clip says, kept inside the slider.
-  const read = (m: VideoMeasurement, f: Field) =>
-    Math.min(SLIDER[f][1], Math.max(SLIDER[f][0], Math.round(m[f].value)));
-  const unsure = (f: Field) =>
-    seen?.source === "video" && seen.lifts_seen > 0 && seen[f].confidence < UNSURE && layout[f] === read(seen, f);
-
-  const measured = (m: VideoMeasurement, moved: Clip | null) => {
-    setSeen(m);
-    setClip(moved);
-    // With no lift in the clip every number is 0. Keep what the user typed.
-    if (m.source !== "video" || !m.lifts_seen) return;
-    setLayout(Object.fromEntries(FIELDS.map((f) => [f, read(m, f)])) as unknown as Layout);
+  const unsure = (f: Field) => {
+    const m = seen[mine];
+    return m?.source === "video" && m.lifts_seen > 0 && m[f].confidence < UNSURE && layout[f] === read(m, f);
   };
+
+  // The station is judged by whoever has it worst, so nobody may be left out of reach.
+  const fitted = async (d: Draft): Promise<Draft> => {
+    const reach = await furthestReach(taskFor(d), people as StationInput["population"]).catch(() => null);
+    if (reach === null) return d;
+    const { pick_distance_cm: pick, place_distance_cm: place } = d.layout;
+    const layout = {
+      ...d.layout,
+      pick_distance_cm: Math.min(pick, reach),
+      place_distance_cm: Math.min(place, reach),
+    };
+    return { ...d, layout, reach };
+  };
+  const draftFor = (m: VideoMeasurement, old: Draft): Draft => ({
+    ...old,
+    layout: layoutFrom(m, old.layout),
+    reach: undefined,
+  });
+  const fit = (label: string, d: Draft) =>
+    void fitted(d).then((better) =>
+      // Unless the user has changed something meanwhile.
+      setDrafts((old) => (old[label] === d ? { ...old, [label]: better } : old)),
+    );
+
+  const measured = (found: Record<string, VideoMeasurement>, lead: string, moved: Clip | null) => {
+    const fresh = Object.fromEntries(
+      Object.entries(found).map(([label, m]) => [label, draftFor(m, drafts[BY_HAND])]),
+    );
+    setSeen(found);
+    setClip(moved);
+    setWho(lead);
+    setDrafts((old) => ({ [BY_HAND]: old[BY_HAND], ...fresh }));
+    for (const label of Object.keys(found)) if (found[label].lifts_seen) fit(label, fresh[label]);
+  };
+  const resized = (label: string, m: VideoMeasurement, moved: Clip | null) => {
+    const next = draftFor(m, drafts[label]);
+    setSeen((old) => ({ ...old, [label]: m }));
+    setClip(moved);
+    setDrafts((old) => ({ ...old, [label]: next }));
+    if (m.lifts_seen) fit(label, next);
+  };
+  const shortest = Math.min(...people.map((p) => p.stature_cm));
+  const shortened = (f: Field) =>
+    draft.reach === layout[f] && f.endsWith("distance_cm") && !!seen[mine] && read(seen[mine], f) > layout[f];
 
   const save = async () => {
     setBusy(true);
     setProblem(null);
-    const keep = Object.fromEntries(
-      FIELDS.filter((f) => limits[f]).map((f) => [f, { min: layout[f], max: layout[f] }]),
-    );
+    const liftFor = (label: string) => {
+      const d = drafts[label];
+      const fixed = FIELDS.filter((f) => d.limits[f]);
+      return {
+        task: taskFor(d),
+        limits: Object.fromEntries(fixed.map((f) => [f, { min: d.layout[f], max: d.layout[f] }])),
+      };
+    };
     const input: StationInput = {
       name: name.trim(),
       site: site.trim(),
-      task,
+      ...liftFor(main),
       population: people as StationInput["population"],
-      limits: keep,
       clip: way === "cctv" ? clip : null,
+      others: others.map((label) => ({ label, ...liftFor(label) })) as StationInput["others"],
     };
     try {
       let id = "";
-      const search = watch(task, input.population, true, async (tell) => {
-        ({ id } = await createStation(input));
-        return searchStation(id, tell);
-      });
+      const search = watch(
+        input.task,
+        input.population,
+        true,
+        async (tell) => {
+          ({ id } = await createStation(input));
+          return searchStation(id, tell);
+        },
+        several ? main : undefined,
+        others.map((label) => ({ label, search: () => searchStation(id, () => {}, label) })),
+      );
       // Once the station is saved, its own page can say that it isn't scored.
       await search.catch((error) => {
         if (!id) throw error;
@@ -190,8 +274,25 @@ export function StationEditor() {
               { value: "cctv", label: "Use a CCTV clip" },
             ]}
           />
-          {way === "cctv" && <VideoPicker video={video} onMeasured={measured} />}
-          <div className="space-y-5">
+          {way === "cctv" && (
+            <VideoPicker
+              video={video}
+              who={who}
+              onChoose={setWho}
+              onMeasured={measured}
+              onResized={resized}
+            />
+          )}
+          {several && !idle && (
+            <div className="space-y-4 pt-2">
+              <h3 className="text-lg font-semibold">{mine}&apos;s lift</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <NumberField label="Load" unit="kg" min={0.5} max={100} step={0.5} value={draft.load ?? load} onChange={(v) => change(() => ({ load: v }))} />
+                <NumberField label="Rate" unit="lifts/hour" min={1} max={900} value={draft.rate ?? rate} onChange={(v) => change(() => ({ rate: v }))} />
+              </div>
+            </div>
+          )}
+          <div className={cn("space-y-5", idle && "hidden")}>
             {FIELDS.map((field) => (
               <SliderField
                 key={field}
@@ -202,7 +303,7 @@ export function StationEditor() {
                 value={layout[field]}
                 shown={withUnit(field, layout[field])}
                 color="var(--color-before)"
-                onChange={(v) => setLayout((old) => ({ ...old, [field]: v }))}
+                onChange={(v) => change((old) => ({ layout: { ...old.layout, [field]: v } }))}
               >
                 <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm">
                   <label className="flex min-h-7 cursor-pointer items-center gap-2 text-text-dim">
@@ -211,9 +312,11 @@ export function StationEditor() {
                       className="size-4 accent-[var(--color-text)]"
                       checked={!!limits[field]}
                       onChange={(e) =>
-                        setLimits((old) => ({
-                          ...old,
-                          [field]: e.target.checked ? { min: layout[field], max: layout[field] } : undefined,
+                        change((old) => ({
+                          limits: {
+                            ...old.limits,
+                            [field]: e.target.checked ? { min: layout[field], max: layout[field] } : undefined,
+                          },
                         }))
                       }
                     />
@@ -221,6 +324,12 @@ export function StationEditor() {
                   </label>
                   {unsure(field) && (
                     <span className="text-before">The camera isn&apos;t sure. Please measure this one.</span>
+                  )}
+                  {shortened(field) && (
+                    <span className="text-before">
+                      The clip shows {withUnit(field, read(seen[mine], field))}. Someone {shortest} cm tall
+                      can&apos;t reach that far, so please measure this one.
+                    </span>
                   )}
                 </div>
               </SliderField>
@@ -259,7 +368,7 @@ export function StationEditor() {
               (!name.trim()
                 ? "Give the station a name first."
                 : ok
-                  ? `${number(Math.round(rate * hours))} lifts a shift.`
+                  ? `${number(totalLifts(taskFor(drafts[main])))} lifts a shift${several ? ` for ${main}` : ""}.`
                   : "Some numbers above need fixing first.")}
           </p>
         </div>
@@ -272,7 +381,7 @@ export function StationEditor() {
         </div>
         <div className="sticky top-20 overflow-hidden rounded-card">
           {replay ? (
-            <ClipStage clip={clip} video={video} className={STAGE} />
+            <ClipStage clip={clip} view={clipView} chosen={mine} video={video} className={STAGE} />
           ) : (
             <StationStage view={view} load={0} orbit insetBottom={56} className={STAGE} />
           )}

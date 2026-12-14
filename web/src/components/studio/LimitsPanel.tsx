@@ -10,7 +10,7 @@ import type { LayoutLimits, ParsedLimits, Station } from "@/contracts/types";
 import { readLimits, searchStation, updateStation } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { number } from "@/lib/format";
-import { FIELDS, FIELD_TEXT, withUnit, type Field } from "@/lib/station";
+import { FIELDS, FIELD_TEXT, whoToAsk, withLift, withUnit, type Field } from "@/lib/station";
 
 /** Drops empty fields, so that two sets of limits can be compared. */
 const clean = (limits: LayoutLimits): LayoutLimits =>
@@ -21,10 +21,16 @@ const clean = (limits: LayoutLimits): LayoutLimits =>
 /** What the site can't change. The search never goes outside these. */
 export function LimitsPanel({
   station,
+  whole,
+  label,
   live,
   onUpdate,
 }: {
+  /** The station as it is for the person called `label`. */
   station: Station;
+  /** The station with everyone in it, which is what gets saved. */
+  whole: Station;
+  label: string;
   live: boolean;
   onUpdate: (station: Station) => void;
 }) {
@@ -59,10 +65,14 @@ export function LimitsPanel({
 
   const search = () =>
     run("searching", async () => {
-      const { name, site, task, population, clip } = station;
+      const { task, population } = station;
+      const next = withLift(whole, { label, task, limits: clean(limits) });
+      const { name, site, clip, others } = next;
       const result = await watch(task, population, false, async (tell) => {
-        await updateStation(station.id, { name, site, task, population, clip, limits: clean(limits) });
-        return searchStation(station.id, tell);
+        await updateStation(next.id, {
+          name, site, task: next.task, population, clip, limits: next.limits, others,
+        });
+        return searchStation(next.id, tell, whoToAsk(next, label));
       });
       onUpdate({ ...station, limits: clean(limits), result });
     });

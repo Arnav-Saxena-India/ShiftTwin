@@ -10,8 +10,10 @@ import {
   FIELDS,
   FIELD_TEXT,
   harderEnd,
+  liftsOf,
   loadShare,
   resultFits,
+  stationFor,
   totalLifts,
   withUnit,
   workerIn,
@@ -23,11 +25,14 @@ import { StationMessage } from "./StationMessage";
 import { StillHigh } from "./StillHigh";
 import { Button, ButtonLink } from "./ui/Button";
 
-/** One printed page for the person who signs off the change. */
+/** One printed page for the person who signs off the change, or one for each
+    person's lift when the clip shows several. */
 export function Report({ id }: { id: string }) {
   const [state] = useStation(id);
   if (state.status !== "ready") return <StationMessage state={state} />;
   const { station } = state;
+  const lifts = liftsOf(station);
+  const scored = lifts.filter(resultFits);
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 print:max-w-none print:p-0">
       <div className="no-print mb-6 flex items-center justify-between gap-4">
@@ -38,9 +43,16 @@ export function Report({ id }: { id: string }) {
           <Printer className="size-4" /> Print
         </Button>
       </div>
-      {resultFits(station) ? (
-        <Sheet station={station} result={station.result!} />
-      ) : (
+      {scored.map((lift) => (
+        <div key={lift.label} className="not-first:mt-6 not-last:break-after-page print:not-first:mt-0">
+          <Sheet
+            station={stationFor(station, lift)}
+            who={lifts.length > 1 ? lift.label : undefined}
+            result={lift.result!}
+          />
+        </div>
+      ))}
+      {!scored.length && (
         <div className="rounded-card border border-rule bg-card p-8">
           <h1 className="text-2xl font-semibold">There is nothing to report yet</h1>
           <p className="mt-2 text-text-dim">Score the station first, then come back to print this.</p>
@@ -53,7 +65,7 @@ export function Report({ id }: { id: string }) {
   );
 }
 
-function Sheet({ station, result }: { station: Station; result: OptimiseResult }) {
+function Sheet({ station, who, result }: { station: Station; who?: string; result: OptimiseResult }) {
   const { task } = station;
   const { before, after } = result;
   const b = worst(before);
@@ -74,7 +86,7 @@ function Sheet({ station, result }: { station: Station; result: OptimiseResult }
         <div>
           <p className="text-sm text-text-dim">Workstation change report</p>
           <h1 className="mt-1 text-3xl font-semibold print:text-2xl">{station.name}</h1>
-          <p className="mt-1 text-text-dim">{station.site}</p>
+          <p className="mt-1 text-text-dim">{[station.site, who && `${who}'s lift`].filter(Boolean).join(". ")}</p>
         </div>
         <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-sm">
           <dt className="text-text-dim">Load</dt>
