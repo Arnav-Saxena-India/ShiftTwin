@@ -141,9 +141,9 @@ approves. The Playwright end-to-end test is run before every push.
 11. **The 30-second clip budget** is first measured on the synthetic clip, and then on a real
     clip once Rishabh records one. Until then it is "not measured yet".
 12. **Fine-tuning** runs on Adaption: Qwen3.5-2B, 3,000 generated sentences, trained on
-    15 December 2026 (56% wins against the base model). The script and the run record are in `advisor/training/adaption/`. Until
-    the trained model is scored on the 500 held-out sentences, the reported result is the
-    rules' score: 90.0%.
+    15 December 2026 (56% wins against the base model). The script and
+    the run record are in `advisor/training/adaption/`. The model got 5 of 100 held-out sentences fully right and the rules got 89 of the same 100, so the
+    app uses the rules (90.0% on all 500).
 
 ## 7. Dropped or deferred
 

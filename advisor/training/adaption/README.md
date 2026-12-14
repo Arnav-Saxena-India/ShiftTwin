@@ -13,6 +13,7 @@ fine-tune a small language model for that one job on
 | Extra rows made by Adaption | None |
 | Run | [`run.json`](run.json), read back from Adaption |
 | **Result** | **Finished in 18 minutes on 15 December 2026. Beat the base model in 56.2% of comparisons, below AutoScientist's 70% target. One of up to three rounds was run.** |
+| **Our test** | **5 of 100 unseen sentences fully right. The rules got 89 of the same 100.** |
 
 [`sample.csv`](sample.csv) shows ten of the training rows.
 
@@ -26,11 +27,21 @@ fine-tune a small language model for that one job on
    uploaded. The rules we wrote by hand get 450 of 500 (90.0%), so that is the
    score to beat.
 
+## What we learned
+
+The model answers in valid JSON (99 of 100 times), but it often puts a limit on the wrong part of the station, or on all of them. One
+pass over the data with a small learning rate was too little: Adaption's log shows
+the error still falling when training stopped. A longer run is the next step.
+
+We ran this test on a laptop, on the first 100 of the 500 held-out sentences,
+with the model squeezed to 4 bits so that it fits. That can cost some accuracy,
+but we don't expect it to explain a gap this big.
+
 ## What it does in the app
 
 The website reads limits with the hand-written rules, which need no key and no
-internet. The trained model is **not connected yet**. It only will be if it
-beats the rules on the 500 sentences. Either way it never calculates a score.
+internet. The trained model is **not connected yet**. It only will be if a
+later run beats the rules on the 500 sentences. Either way it never calculates a score.
 
 ## Run it
 
