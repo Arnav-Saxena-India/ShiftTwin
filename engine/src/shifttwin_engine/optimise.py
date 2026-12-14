@@ -158,7 +158,9 @@ class _Search:
     def nearest(self, field: str, wanted: float) -> float:
         return min(self.choices[field], key=lambda v: abs(v - wanted))
 
-    def explore(self) -> Iterator[list[Tried]]:
+    # These three pause after every round, so that someone can watch.
+
+    def explore(self) -> Iterator[None]:
         """NSGA-II over both goals. Each field is first asked whether to move at
         all, because the cheapest fixes leave most of the station alone."""
         free = [f for f in FIELDS if len(self.choices[f]) > 1]
@@ -170,7 +172,8 @@ class _Search:
             "place_distance_cm": self.choices["place_distance_cm"][0],
             "turn_deg": self.choices["turn_deg"][0],
         }
-        yield self.score([Layout(**stay), Layout(**ideal)])
+        self.score([Layout(**stay), Layout(**ideal)])
+        yield
         if not free:
             return
 
@@ -199,16 +202,15 @@ class _Search:
                 )
                 for t in trials
             ]
-            scored = self.score(layouts)
-            for trial, found in zip(trials, scored):
+            for trial, found in zip(trials, self.score(layouts)):
                 if math.isfinite(found.damage):
                     study.tell(trial, (found.damage, found.effort))
                 else:
                     study.tell(trial, state=optuna.trial.TrialState.FAIL)
             left -= len(trials)
-            yield scored
+            yield
 
-    def sharpen(self) -> Iterator[list[Tried]]:
+    def sharpen(self) -> Iterator[None]:
         """Try small changes to the best layouts until the trials are used up."""
         for _ in range(100):
             missing = self.request.trials - len(self.tried)
@@ -218,9 +220,8 @@ class _Search:
             front = [tried[i] for i in sorted(_front(tried))]
             if not front:
                 return
-            yield self.score(
-                [self._nudged(self.dice.choice(front).layout) for _ in range(min(300, missing))]
-            )
+            self.score([self._nudged(self.dice.choice(front).layout) for _ in range(min(300, missing))])
+            yield
 
     def _nudged(self, layout: Layout) -> Layout:
         values = {}
@@ -241,7 +242,7 @@ class _Search:
     def reachable(self) -> list[Tried]:
         return [t for t in self.tried.values() if math.isfinite(t.damage)]
 
-    def recommend(self, before: Assessment) -> Iterator[list[Tried]]:
+    def recommend(self, before: Assessment) -> Iterator[None]:
         """Find `best`, the least work that is enough for every worker."""
         today = self.bench.damages([before.layout])[0]
         allowed = [max(w.reba.score, HIGH_POSTURE - 1) for w in before.workers]
@@ -277,9 +278,8 @@ class _Search:
                 now, there = getattr(self.now, field), getattr(self.best.layout, field)
                 steps = [v for v in self.choices[field] if abs(v - now) < abs(there - now)]
                 nearer += [self.best.layout.model_copy(update={field: v}) for v in steps]
-            scored = self.score(nearer)
-            yield scored
-            better = first_good(scored)
+            better = first_good(self.score(nearer))
+            yield
             if better is None:
                 return
             self.best = better
@@ -314,9 +314,9 @@ def live_search(request: OptimiseRequest) -> Iterator[SearchUpdate]:
     yield SearchUpdate(today=before)
     search = _Search(request)
 
-    def tell(scored: list[Tried]) -> SearchUpdate:
+    def tell(new: list[Tried]) -> SearchUpdate:
         """Safe layouts are rare, so a round that found one always shows one."""
-        found = [t for t in scored if math.isfinite(t.damage)]
+        found = [t for t in new if math.isfinite(t.damage)]
         safe = [i for i, t in enumerate(found) if t.safe]
         rest = [i for i, t in enumerate(found) if not t.safe]
         room = math.ceil(SHOWN * len(safe) / len(found)) if found else 0
@@ -335,8 +335,10 @@ def live_search(request: OptimiseRequest) -> Iterator[SearchUpdate]:
             ],
         )
 
-    rounds = chain(search.explore(), search.sharpen(), search.recommend(before))
-    yield from map(tell, rounds)
+    told = 0
+    for _ in chain(search.explore(), search.sharpen(), search.recommend(before)):
+        yield tell(list(search.tried.values())[told:])
+        told = len(search.tried)
     best = search.best
     after = assess(
         request.task.model_copy(update={"layout": best.layout}), request.population

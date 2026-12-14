@@ -5,7 +5,10 @@
  */
 import * as THREE from "three";
 import type { Joint, Keyframe } from "@/contracts/types";
+import { fivePoses, segment } from "./cycle";
 import type { Bones } from "./figure";
+
+export { PICK, PLACE, stepAt } from "./cycle";
 
 export const JOINTS: Joint[] = [
   "head", "neck", "pelvis", "l5s1",
@@ -16,11 +19,6 @@ const UPPER: Joint[] = [
   "head", "shoulder_l", "shoulder_r", "elbow_l", "elbow_r", "wrist_l", "wrist_r", "hand_l", "hand_r",
 ];
 
-/** When each pose is reached in one lift cycle: stand, pick, lift, place, stand. */
-export const AT = [0, 0.3, 0.5, 0.75, 1];
-export const PICK = AT[1];
-export const PLACE = AT[3];
-
 export const makeBones = (): Bones =>
   Object.fromEntries(JOINTS.map((j) => [j, new THREE.Vector3()])) as Bones;
 
@@ -29,15 +27,7 @@ const toBones = (frame: Keyframe): Bones =>
     JOINTS.map((j) => [j, new THREE.Vector3(...(frame.joints[j] as [number, number, number]))]),
   ) as Bones;
 
-/** The five poses, whatever extra frames the engine adds. */
-export function toPoses(frames: Keyframe[]): Bones[] {
-  const find = (phase: Keyframe["phase"]) => frames.find((f) => f.phase === phase);
-  const stand = find("stand") ?? frames[0];
-  const pick = find("pick") ?? frames[0];
-  const place = find("place") ?? frames[frames.length - 1];
-  const last = [...frames].reverse().find((f) => f.phase === "stand") ?? stand;
-  return [stand, pick, find("lift") ?? pick, place, last].map(toBones);
-}
+export const toPoses = (frames: Keyframe[]): Bones[] => fivePoses(frames).map(toBones);
 
 interface Lengths {
   thigh: number;
@@ -105,25 +95,7 @@ export function blend(out: Bones, a: Bones, b: Bones, t: number): Bones {
   return out;
 }
 
-const smooth = (u: number) => u * u * (3 - 2 * u);
-
-/** Which two poses a moment falls between, and how far along it is. */
-export function segment(phase: number): { i: number; u: number } {
-  const i = Math.min(3, Math.max(0, AT.findIndex((at) => at > phase) - 1));
-  const at = phase >= 1 ? 3 : i;
-  const u = THREE.MathUtils.clamp((phase - AT[at]) / (AT[at + 1] - AT[at]), 0, 1);
-  // Speed carries through the middle of the lift instead of stopping there.
-  const eased = at === 1 ? u * u : at === 2 ? 1 - (1 - u) ** 2 : smooth(u);
-  return { i: at, u: eased };
-}
-
 export function poseAt(out: Bones, poses: Bones[], phase: number): Bones {
   const { i, u } = segment(phase);
   return blend(out, poses[i], poses[i + 1], u);
-}
-
-/** How much of the step round to the place point has been taken. */
-export function stepAt(phase: number): number {
-  const { i, u } = segment(phase);
-  return i === 2 ? smooth(u) : i === 3 ? 1 - u : 0;
 }

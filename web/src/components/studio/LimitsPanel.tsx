@@ -3,10 +3,11 @@
 import { Check, Lock, LockOpen, X } from "lucide-react";
 import { useId, useState } from "react";
 import { SampleBadge } from "@/components/SampleBadge";
+import { useSearchShow } from "@/components/SearchShow";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import type { LayoutLimits, ParsedLimits, Station } from "@/contracts/types";
-import { optimiseStation, readLimits, updateStation } from "@/lib/api";
+import { readLimits, searchStation, updateStation } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { number } from "@/lib/format";
 import { FIELDS, FIELD_TEXT, withUnit, type Field } from "@/lib/station";
@@ -34,6 +35,7 @@ export function LimitsPanel({
   const [limits, setLimits] = useState<LayoutLimits>(saved);
   const [busy, setBusy] = useState<"reading" | "searching" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [show, watch] = useSearchShow();
   const changed = JSON.stringify(clean(limits)) !== JSON.stringify(saved);
 
   const run = async (what: "reading" | "searching", job: () => Promise<void>) => {
@@ -58,8 +60,11 @@ export function LimitsPanel({
   const search = () =>
     run("searching", async () => {
       const { name, site, task, population } = station;
-      await updateStation(station.id, { name, site, task, population, limits: clean(limits) });
-      onUpdate(await optimiseStation(station.id));
+      const result = await watch(task, population, false, async (tell) => {
+        await updateStation(station.id, { name, site, task, population, limits: clean(limits) });
+        return searchStation(station.id, tell);
+      });
+      onUpdate({ ...station, limits: clean(limits), result });
     });
 
   const toggle = (field: Field) =>
@@ -161,12 +166,13 @@ export function LimitsPanel({
 
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button onClick={search} disabled={busy !== null || !live || !changed}>
-          {busy === "searching" ? "Trying layouts…" : "Search again"}
+          {busy === "searching" ? "Searching…" : "Search again"}
         </Button>
         <p className="min-w-40 flex-1 text-sm text-text-dim" role="status">
           {status}
         </p>
       </div>
+      {show}
     </Card>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
+import { useSearchShow } from "@/components/SearchShow";
 import { StationStage } from "@/components/StationStage";
 import { Button } from "@/components/ui/Button";
 import { NumberField, SliderField, TextField } from "@/components/ui/Fields";
@@ -14,7 +15,7 @@ import type {
   VideoMeasurement,
   Worker,
 } from "@/contracts/types";
-import { createStation, optimiseStation, samples } from "@/lib/api";
+import { createStation, samples, searchStation } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { number } from "@/lib/format";
 import { FIELDS, FIELD_TEXT, stageView, withUnit, type Field } from "@/lib/station";
@@ -53,6 +54,7 @@ export function StationEditor() {
   const [people, setPeople] = useState<Worker[]>(samples[0].population);
   const [seen, setSeen] = useState<VideoMeasurement | null>(null);
   const [busy, setBusy] = useState(false);
+  const [show, watch] = useSearchShow();
   const [problem, setProblem] = useState<string | null>(null);
 
   const task = useMemo(
@@ -114,10 +116,16 @@ export function StationEditor() {
       limits: keep,
     };
     try {
-      const station = await createStation(input);
-      // The station is saved by now. If scoring fails, its page says so.
-      await optimiseStation(station.id).catch(() => null);
-      router.push(`/stations/${station.id}`);
+      let id = "";
+      const search = watch(task, input.population, true, async (tell) => {
+        ({ id } = await createStation(input));
+        return searchStation(id, tell);
+      });
+      // Once the station is saved, its own page can say that it isn't scored.
+      await search.catch((error) => {
+        if (!id) throw error;
+      });
+      router.push(`/stations/${id}`);
     } catch (error) {
       setProblem((error as Error).message);
       setBusy(false);
@@ -234,7 +242,7 @@ export function StationEditor() {
 
         <div className="border-t border-rule pt-6">
           <Button type="submit" look="accent" disabled={!ok || !name.trim() || busy}>
-            {busy ? "Trying layouts…" : "Save and score"}
+            {busy ? "Searching…" : "Save and score"}
           </Button>
           <p role="status" className={cn("mt-3 text-sm", problem ? "text-before" : "text-text-dim")}>
             {problem ??
@@ -245,6 +253,7 @@ export function StationEditor() {
                   : "Some numbers above need fixing first.")}
           </p>
         </div>
+        {show}
       </form>
 
       <div className="order-1 lg:order-2">

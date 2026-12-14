@@ -1,7 +1,9 @@
 import type {
   Advice,
   Language,
+  OptimiseResult,
   ParsedLimits,
+  SearchUpdate,
   Station,
   StationInput,
   VideoMeasurement,
@@ -39,7 +41,7 @@ export class OfflineError extends Error {
   }
 }
 
-async function call<T>(path: string, init: RequestInit = {}, seconds = 20): Promise<T> {
+async function ask(path: string, init: RequestInit, seconds: number): Promise<Response> {
   if (!BASE) throw new OfflineError();
   let response: Response;
   try {
@@ -60,6 +62,11 @@ async function call<T>(path: string, init: RequestInit = {}, seconds = 20): Prom
       response.status,
     );
   }
+  return response;
+}
+
+async function call<T>(path: string, init: RequestInit = {}, seconds = 20): Promise<T> {
+  const response = await ask(path, init, seconds);
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
@@ -103,8 +110,29 @@ export const updateStation = (id: string, input: StationInput) =>
 export const deleteStation = (id: string) =>
   call<void>(`/stations/${id}`, { method: "DELETE" });
 
-export const optimiseStation = (id: string) =>
-  call<Station>(`/stations/${id}/optimise`, { method: "POST" }, 120);
+/** Searches for a better layout, and passes on every round while it runs. */
+export async function searchStation(
+  id: string,
+  onUpdate: (update: SearchUpdate) => void,
+): Promise<OptimiseResult> {
+  const response = await ask(`/stations/${id}/search`, { method: "POST" }, 120);
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read().catch(() => {
+      throw new ApiError("The connection dropped during the search. Please try again.", 0);
+    });
+    const lines = (text + (value ?? "")).split("\n");
+    text = lines.pop()!;
+    for (const line of lines) {
+      const update = JSON.parse(line) as SearchUpdate;
+      if (update.problem) throw new ApiError(update.problem, 422);
+      onUpdate(update);
+      if (update.result) return update.result;
+    }
+    if (done) throw new ApiError("The search stopped early. Please try again.", 0);
+  }
+}
 
 export const readLimits = (text: string, task: Station["task"]) =>
   call<ParsedLimits>("/advisor/limits", send("POST", { text, task }), 60);

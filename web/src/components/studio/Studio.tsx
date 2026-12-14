@@ -7,6 +7,7 @@ import { Dumbbells } from "@/components/charts/Dumbbells";
 import { ShiftChart } from "@/components/charts/ShiftChart";
 import { TradeoffChart } from "@/components/charts/TradeoffChart";
 import { SampleBadge } from "@/components/SampleBadge";
+import { useSearchShow } from "@/components/SearchShow";
 import { StationMessage } from "@/components/StationMessage";
 import { StationStage } from "@/components/StationStage";
 import { Button } from "@/components/ui/Button";
@@ -15,8 +16,9 @@ import { Segmented } from "@/components/ui/Segmented";
 import type { Candidate, OptimiseResult, Station } from "@/contracts/types";
 import { useShift } from "@/hooks/useShift";
 import { useStation } from "@/hooks/useStation";
-import { deleteStation, optimiseStation } from "@/lib/api";
+import { deleteStation, searchStation } from "@/lib/api";
 import { clock, number, percent } from "@/lib/format";
+import { recorded } from "@/lib/searchReel";
 import {
   crossesAt,
   loadShare,
@@ -98,6 +100,23 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
     setPicked(null);
     setSide("after");
     onUpdate(next);
+    window.scrollTo({ top: 0 });
+  };
+
+  const [show, watch] = useSearchShow();
+  const [problem, setProblem] = useState<string | null>(null);
+  const replay = async () => {
+    setProblem(null);
+    try {
+      const next = await watch(task, station.population, false, async (tell) => {
+        if (live) return searchStation(station.id, tell);
+        recorded(result).forEach(tell);
+        return result;
+      });
+      update({ ...station, result: next });
+    } catch (error) {
+      setProblem((error as Error).message);
+    }
   };
 
   return (
@@ -216,7 +235,16 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
         <Card
           title={`${number(result.layouts_tested)} other ways to set this up`}
           note="Each dot is a layout. Lower is easier on the back, and further left means less to move. Click one to see it on the stage."
+          action={
+            <Button look="outline" size="sm" onClick={replay}>
+              <Play className="size-4" /> Watch the search
+            </Button>
+          }
         >
+          {show}
+          <p role="alert" className="mb-3 text-sm text-before empty:hidden">
+            {problem}
+          </p>
           <TradeoffChart
             candidates={result.candidates}
             before={result.before.layout}
@@ -291,6 +319,7 @@ function Unscored({ station, live, onUpdate }: Props) {
   const { task, population } = station;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [show, watch] = useSearchShow();
   const worker = population[Math.floor(population.length / 2)];
   const view = useMemo(
     () => stageView(task, task.layout, worker, "before"),
@@ -301,12 +330,9 @@ function Unscored({ station, live, onUpdate }: Props) {
     setBusy(true);
     setMessage(null);
     try {
-      const next = await optimiseStation(station.id);
-      onUpdate(next);
-      if (!resultFits(next))
-        setMessage(
-          "The scoring engine isn't finished yet. It sent back example numbers for a different station, so we haven't shown them here.",
-        );
+      const result = await watch(task, population, false, (tell) => searchStation(station.id, tell));
+      onUpdate({ ...station, result });
+      window.scrollTo({ top: 0 });
     } catch (error) {
       setMessage((error as Error).message);
     } finally {
@@ -334,11 +360,12 @@ function Unscored({ station, live, onUpdate }: Props) {
           note="Scoring repeats the lift over the whole shift and tries other layouts inside your limits."
         >
           <Button onClick={score} disabled={busy || !live}>
-            {busy ? "Trying layouts…" : "Score this station"}
+            {busy ? "Searching…" : "Score this station"}
           </Button>
           <p role="status" className="mt-3 max-w-prose text-sm text-text-dim empty:hidden">
             {message}
           </p>
+          {show}
         </Card>
         {live && <DeleteStation station={station} />}
       </div>
