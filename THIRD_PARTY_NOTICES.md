@@ -7,6 +7,13 @@
 (full model), under the Apache License 2.0. It isn't in this repository. It
 downloads the first time a clip is measured, or when the container is built.
 
+## Adaption and Qwen
+
+The limits model is fine-tuned on [Adaption](https://adaptionlabs.ai) with its
+Python SDK, starting from Qwen3.5-2B by the Qwen team. Neither the SDK nor any
+model weights are in this repository. See
+[`advisor/training/adaption/`](advisor/training/adaption).
+
 ## Anukriti
 
 The website in `web/` is adapted in part from

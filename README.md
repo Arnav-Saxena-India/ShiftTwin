@@ -61,6 +61,18 @@ sample stations.
 
 ![The studio at the end of a shift, past the limit since 13:10](docs/images/studio.jpg)
 
+## Trained on Adaption
+
+A site manager's limits come in plain words: "we can't move the conveyor, and
+the bin can't go above 90 cm". We are fine-tuning a small language model
+(Qwen3.5-2B) on [Adaption](https://adaptionlabs.ai) to turn such sentences into
+numbers the layout search can obey. It trains on 3,000 sentences we generated,
+and is tested on 500 it has never seen, against our hand-written rules (90.0%).
+
+The data, the script and the run are in
+[`advisor/training/adaption/`](advisor/training/adaption). The website uses the
+rules until the trained model beats them.
+
 ## What we claim, and what we don't
 
 - We compare layouts using published equations. We don't measure the force

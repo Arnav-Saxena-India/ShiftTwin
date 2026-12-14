@@ -43,9 +43,11 @@ python advisor/training/make_data.py   # data/train.jsonl (chat format) and data
 python advisor/training/evaluate.py    # scores the rules, and the model when MODEL_URL is set
 ```
 
-Upload `train.jsonl` to Adaption for the LoRA fine-tune, then point `MODEL_URL`
-and `MODEL_NAME` at the result and run `evaluate.py` again. Test sentences use
-patterns that never appear in training. The rules score 90.0% on them.
+The LoRA fine-tune runs on Adaption. [`training/adaption/`](training/adaption) has
+the script, a sample of the data and the record of our run. To score the result,
+serve the trained model, point `MODEL_URL` and `MODEL_NAME` at it and run
+`evaluate.py` again. Test sentences use patterns that never appear in training.
+The rules score 90.0% on them.
 
 ## Rules
 
