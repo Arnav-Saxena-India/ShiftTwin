@@ -3,6 +3,7 @@
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, type CSSProperties } from "react";
+import { ClipStage } from "@/components/ClipStage";
 import { Dumbbells } from "@/components/charts/Dumbbells";
 import { ShiftChart } from "@/components/charts/ShiftChart";
 import { TradeoffChart } from "@/components/charts/TradeoffChart";
@@ -17,6 +18,7 @@ import type { Candidate, OptimiseResult, Station } from "@/contracts/types";
 import { useShift } from "@/hooks/useShift";
 import { useStation } from "@/hooks/useStation";
 import { deleteStation, searchStation } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { clock, number, percent } from "@/lib/format";
 import { recorded } from "@/lib/searchReel";
 import {
@@ -68,11 +70,14 @@ function Title({ station, sample }: { station: Station; sample: boolean }) {
   );
 }
 
-type Side = "before" | "after" | "picked";
+const STAGE =
+  "h-[420px] rounded-card border border-ink-700 bg-ink-950/40 sm:h-[480px] lg:h-[min(62svh,620px)]";
+
+type Side = "clip" | "before" | "after" | "picked";
 
 function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseResult }) {
   const { task } = station;
-  const [side, setSide] = useState<Side>("before");
+  const [side, setSide] = useState<Side>(station.clip ? "clip" : "before");
   const [who, setWho] = useState(result.before.worst_worker);
   const [picked, setPicked] = useState<Candidate | null>(null);
   const shift = useShift(task.shift_hours, 14);
@@ -84,7 +89,7 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
   const damage = choice?.damage ?? scored!.shift.damage;
 
   const view = useMemo(
-    () => stageView(task, layout, worker, side === "before" ? "before" : "after", scored),
+    () => stageView(task, layout, worker, side === "after" || side === "picked" ? "after" : "before", scored),
     [task, layout, worker, side, scored],
   );
   const share = loadShare(damage, shift.hour / task.shift_hours);
@@ -133,38 +138,53 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
                 value={side}
                 onChange={setSide}
                 options={[
+                  ...(station.clip ? [{ value: "clip" as const, label: "Your clip" }] : []),
                   { value: "before", label: "Today", dot: "#e8693a" },
                   { value: "after", label: "Suggested", dot: "#3dae96" },
                   ...(picked ? [{ value: "picked" as const, label: "Your pick" }] : []),
                 ]}
               />
-              <Segmented
-                dark
-                label="Height of the worker"
-                value={who}
-                onChange={setWho}
-                options={result.before.workers.map(({ worker: w }) => ({
-                  value: w.label,
-                  label: `${w.stature_cm} cm`,
-                }))}
-              />
+              {side !== "clip" && (
+                <Segmented
+                  dark
+                  label="Height of the worker"
+                  value={who}
+                  onChange={setWho}
+                  options={result.before.workers.map(({ worker: w }) => ({
+                    value: w.label,
+                    label: `${w.stature_cm} cm`,
+                  }))}
+                />
+              )}
             </div>
-            <StationStage
-              view={view}
-              load={share}
-              orbit
-              cycle={shift.playing ? 1.7 : 4.4}
-              insetTop={56}
-              insetBottom={44}
-              className="h-[420px] rounded-card border border-ink-700 bg-ink-950/40 sm:h-[480px] lg:h-[min(62svh,620px)]"
-            />
+            {side === "clip" && station.clip ? (
+              <>
+                <ClipStage clip={station.clip} className={STAGE} />
+                <p className="pointer-events-none absolute inset-x-0 bottom-0 px-4 py-3 text-sm text-bone-dim">
+                  Your clip in 3D. The scores below are for {station.clip.lift_by}&apos;s lift.
+                </p>
+              </>
+            ) : (
+              <StationStage
+                view={view}
+                load={share}
+                orbit
+                cycle={shift.playing ? 1.7 : 4.4}
+                insetTop={56}
+                insetBottom={44}
+                className={STAGE}
+              />
+            )}
           </div>
 
           <div className="mt-4 grid items-center gap-x-8 gap-y-4 md:grid-cols-[auto_1fr_auto]">
             <div className="flex items-center justify-between gap-4">
               <button
                 type="button"
-                onClick={shift.toggle}
+                onClick={() => {
+                  if (side === "clip") setSide("before");
+                  shift.toggle();
+                }}
                 className="flex h-12 items-center gap-2.5 rounded-full bg-before-lit pr-5 pl-4 font-medium whitespace-nowrap text-ink-950 transition-transform active:scale-[0.98]"
               >
                 {shift.playing ? (
@@ -190,7 +210,10 @@ function Scored({ station, result, live, onUpdate }: Props & { result: OptimiseR
                 max={task.shift_hours}
                 step={0.05}
                 value={shift.hour}
-                onChange={(e) => shift.seek(Number(e.target.value))}
+                onChange={(e) => {
+                  if (side === "clip") setSide("before");
+                  shift.seek(Number(e.target.value));
+                }}
                 style={
                   {
                     "--fill": `${(shift.hour / task.shift_hours) * 100}%`,
@@ -345,13 +368,17 @@ function Unscored({ station, live, onUpdate }: Props) {
       <section className="graph-dark text-bone">
         <div className="mx-auto max-w-7xl px-4 pt-8 pb-8 sm:px-6">
           <Title station={station} sample={false} />
-          <StationStage
-            view={view}
-            load={0}
-            orbit
-            insetBottom={44}
-            className="mt-5 h-[480px] rounded-card border border-ink-700 bg-ink-950/40 lg:h-[min(62svh,620px)]"
-          />
+          {station.clip ? (
+            <ClipStage clip={station.clip} className={cn("mt-5", STAGE)} />
+          ) : (
+            <StationStage
+              view={view}
+              load={0}
+              orbit
+              insetBottom={44}
+              className="mt-5 h-[480px] rounded-card border border-ink-700 bg-ink-950/40 lg:h-[min(62svh,620px)]"
+            />
+          )}
         </div>
       </section>
       <div className="mx-auto max-w-7xl space-y-4 px-4 py-8 sm:px-6">

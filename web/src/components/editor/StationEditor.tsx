@@ -1,13 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
+import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from "react";
+import { ClipStage } from "@/components/ClipStage";
 import { useSearchShow } from "@/components/SearchShow";
 import { StationStage } from "@/components/StationStage";
 import { Button } from "@/components/ui/Button";
 import { NumberField, SliderField, TextField } from "@/components/ui/Fields";
 import { Segmented } from "@/components/ui/Segmented";
 import type {
+  Clip,
   Grip,
   Layout,
   LayoutLimits,
@@ -38,6 +40,8 @@ const START: Layout = {
 /** Below this, the camera is guessing and the user should measure by hand. */
 const UNSURE = 0.65;
 
+const STAGE = "graph-dark h-[380px] lg:h-[calc(100svh-7rem)] lg:max-h-[760px]";
+
 const within = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max;
 
 export function StationEditor() {
@@ -53,6 +57,9 @@ export function StationEditor() {
   const [limits, setLimits] = useState<LayoutLimits>({});
   const [people, setPeople] = useState<Worker[]>(samples[0].population);
   const [seen, setSeen] = useState<VideoMeasurement | null>(null);
+  const [clip, setClip] = useState<Clip | null>(null);
+  const [stage, setStage] = useState<"clip" | "sketch">("clip");
+  const video = useRef<HTMLVideoElement>(null);
   const [busy, setBusy] = useState(false);
   const [show, watch] = useSearchShow();
   const [problem, setProblem] = useState<string | null>(null);
@@ -84,6 +91,7 @@ export function StationEditor() {
     [drawn, stature],
   );
 
+  const replay = clip !== null && way === "cctv" && stage === "clip";
   const ok =
     within(load, 0.5, 100) &&
     within(rate, 1, 900) &&
@@ -95,8 +103,9 @@ export function StationEditor() {
   const unsure = (f: Field) =>
     seen?.source === "video" && seen.lifts_seen > 0 && seen[f].confidence < UNSURE && layout[f] === read(seen, f);
 
-  const measured = (m: VideoMeasurement) => {
+  const measured = (m: VideoMeasurement, moved: Clip | null) => {
     setSeen(m);
+    setClip(moved);
     // With no lift in the clip every number is 0. Keep what the user typed.
     if (m.source !== "video" || !m.lifts_seen) return;
     setLayout(Object.fromEntries(FIELDS.map((f) => [f, read(m, f)])) as unknown as Layout);
@@ -114,6 +123,7 @@ export function StationEditor() {
       task,
       population: people as StationInput["population"],
       limits: keep,
+      clip: way === "cctv" ? clip : null,
     };
     try {
       let id = "";
@@ -180,7 +190,7 @@ export function StationEditor() {
               { value: "cctv", label: "Use a CCTV clip" },
             ]}
           />
-          {way === "cctv" && <VideoPicker onMeasured={measured} />}
+          {way === "cctv" && <VideoPicker video={video} onMeasured={measured} />}
           <div className="space-y-5">
             {FIELDS.map((field) => (
               <SliderField
@@ -261,9 +271,28 @@ export function StationEditor() {
           <Intro />
         </div>
         <div className="sticky top-20 overflow-hidden rounded-card">
-          <StationStage view={view} load={0} orbit insetBottom={56} className="graph-dark h-[380px] lg:h-[calc(100svh-7rem)] lg:max-h-[760px]" />
+          {replay ? (
+            <ClipStage clip={clip} video={video} className={STAGE} />
+          ) : (
+            <StationStage view={view} load={0} orbit insetBottom={56} className={STAGE} />
+          )}
+          {clip && way === "cctv" && (
+            <Segmented
+              dark
+              label="What to show"
+              className="absolute top-4 left-4"
+              value={stage}
+              onChange={setStage}
+              options={[
+                { value: "clip", label: "Your clip" },
+                { value: "sketch", label: "Your numbers" },
+              ]}
+            />
+          )}
           <p className="absolute inset-x-0 bottom-0 px-4 py-3 text-sm text-bone-dim">
-            A sketch of your numbers. The scores come after you save.
+            {replay
+              ? "Your clip in 3D. The spine lights up as the back bends. Drag to look around."
+              : "A sketch of your numbers. The scores come after you save."}
           </p>
         </div>
       </div>

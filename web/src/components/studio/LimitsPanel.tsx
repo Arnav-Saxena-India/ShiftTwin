@@ -59,9 +59,9 @@ export function LimitsPanel({
 
   const search = () =>
     run("searching", async () => {
-      const { name, site, task, population } = station;
+      const { name, site, task, population, clip } = station;
       const result = await watch(task, population, false, async (tell) => {
-        await updateStation(station.id, { name, site, task, population, limits: clean(limits) });
+        await updateStation(station.id, { name, site, task, population, clip, limits: clean(limits) });
         return searchStation(station.id, tell);
       });
       onUpdate({ ...station, limits: clean(limits), result });

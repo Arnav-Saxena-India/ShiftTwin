@@ -69,7 +69,8 @@ export class Figure {
 
   private heat = 0;
 
-  constructor() {
+  constructor(hat?: string) {
+    if (hat) this.hat.color.set(hat);
     const add = (from: Joint, to: Joint, profile: [number, number][]) => {
       const mesh = limb(profile, this.body);
       this.bones.push({ mesh, from, to });
@@ -173,7 +174,8 @@ export class Figure {
     mesh.quaternion.setFromRotationMatrix(this.tmp.basis);
   }
 
-  update(p: Bones, stature: number, seconds: number) {
+  /** `heading` is which way the feet point, in radians about y. 0 is +x. */
+  update(p: Bones, stature: number, seconds: number, heading = 0) {
     const t = this.tmp;
     const k = stature / 1.7;
 
@@ -190,7 +192,11 @@ export class Figure {
     }
     (["l", "r"] as const).forEach((s, i) => {
       const ankle = p[`ankle_${s}`];
-      this.feet[i].position.set(ankle.x + 0.058 * k, 0.04 * k, ankle.z);
+      const toes = 0.058 * k;
+      this.feet[i].position.set(
+        ankle.x + toes * Math.cos(heading), 0.04 * k, ankle.z - toes * Math.sin(heading),
+      );
+      this.feet[i].rotation.y = heading;
       this.hands[i].position.copy(p[`hand_${s}`]);
       t.a.subVectors(p[`hand_${s}`], p[`wrist_${s}`]).normalize();
       this.hands[i].quaternion.setFromUnitVectors(UP, t.a);

@@ -5,16 +5,12 @@
  */
 import * as THREE from "three";
 import type { Joint, Keyframe } from "@/contracts/types";
+import { JOINTS } from "./clip";
 import { fivePoses, segment } from "./cycle";
 import type { Bones } from "./figure";
 
 export { PICK, PLACE, stepAt } from "./cycle";
 
-export const JOINTS: Joint[] = [
-  "head", "neck", "pelvis", "l5s1",
-  "shoulder_l", "shoulder_r", "elbow_l", "elbow_r", "wrist_l", "wrist_r", "hand_l", "hand_r",
-  "hip_l", "hip_r", "knee_l", "knee_r", "ankle_l", "ankle_r",
-];
 const UPPER: Joint[] = [
   "head", "shoulder_l", "shoulder_r", "elbow_l", "elbow_r", "wrist_l", "wrist_r", "hand_l", "hand_r",
 ];
@@ -29,7 +25,7 @@ const toBones = (frame: Keyframe): Bones =>
 
 export const toPoses = (frames: Keyframe[]): Bones[] => fivePoses(frames).map(toBones);
 
-interface Lengths {
+export interface Lengths {
   thigh: number;
   shank: number;
   upper: number;
@@ -38,7 +34,7 @@ interface Lengths {
   trunk: number;
 }
 
-function measure(p: Bones): Lengths {
+export function measure(p: Bones): Lengths {
   const forearm = p.elbow_l.distanceTo(p.wrist_l);
   const lower = p.elbow_l.distanceTo(p.hand_l);
   return {
@@ -79,8 +75,11 @@ export function blend(out: Bones, a: Bones, b: Bones, t: number): Bones {
 
   const la = measure(a);
   const lb = measure(b);
-  const size = (key: keyof Lengths) => THREE.MathUtils.lerp(la[key], lb[key], t);
+  return settle(out, (key) => THREE.MathUtils.lerp(la[key], lb[key], t));
+}
 
+/** Puts every limb back to its true length, with the feet and hips where they are. */
+export function settle(out: Bones, size: (key: keyof Lengths) => number): Bones {
   // Trunk first. The shoulders, arms and head travel with the neck.
   shift.subVectors(out.neck, out.pelvis).setLength(size("trunk")).add(out.pelvis).sub(out.neck);
   out.neck.add(shift);

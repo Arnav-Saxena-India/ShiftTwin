@@ -37,23 +37,23 @@ interface Options {
   onDimensions?: (labels: Record<DimensionName, DimensionLabel>) => void;
 }
 
-const BOX = { depth: 0.26, height: 0.22, width: 0.28 };
+export const BOX = { depth: 0.26, height: 0.22, width: 0.28 };
 const TONES = { before: new THREE.Color("#e8693a"), after: new THREE.Color("#3dae96") };
 const rad = THREE.MathUtils.degToRad;
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
-const steel = new THREE.MeshStandardMaterial({ color: "#6d6758", roughness: 0.55, metalness: 0.25 });
+export const steel = new THREE.MeshStandardMaterial({ color: "#6d6758", roughness: 0.55, metalness: 0.25 });
 const darkSteel = new THREE.MeshStandardMaterial({ color: "#3d3a31", roughness: 0.6, metalness: 0.2 });
-const wood = new THREE.MeshStandardMaterial({ color: "#a98656", roughness: 0.85 });
+export const wood = new THREE.MeshStandardMaterial({ color: "#a98656", roughness: 0.85 });
 
-function block(w: number, h: number, d: number, material: THREE.Material): THREE.Mesh {
+export function block(w: number, h: number, d: number, material: THREE.Material): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
 
 /** Cardboard with a strip of tape and two hand holes. */
-function carton(): THREE.Group {
+export function carton(): THREE.Group {
   const group = new THREE.Group();
   const card = new THREE.MeshStandardMaterial({ color: "#c99a5f", roughness: 0.9 });
   const tape = new THREE.MeshStandardMaterial({ color: "#e6d3ac", roughness: 0.6 });
@@ -247,6 +247,46 @@ function floorTexture(): THREE.Texture {
   return texture;
 }
 
+export function studio(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  return renderer;
+}
+
+/** Lights and floor. `side` is where the camera stands: 1 for +z, -1 for -z. */
+export function room(side: 1 | -1, size = 1): THREE.Object3D[] {
+  const key = new THREE.DirectionalLight("#fff1dc", 3.1);
+  key.position.set(1.8 * size, 4.2 * size, 2.6 * side * size);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.radius = 5;
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.02;
+  Object.assign(key.shadow.camera, {
+    left: -2.2 * size, right: 2.2 * size, top: 2.6 * size, bottom: -1.6 * size, near: 0.5, far: 10 * size,
+  });
+  const rim = new THREE.DirectionalLight("#9fd8cb", 1.5);
+  rim.position.set(-2.5, 2.4, -3.2 * side);
+
+  const grid = new THREE.Mesh(
+    new THREE.PlaneGeometry(8 * size, 8 * size),
+    new THREE.MeshBasicMaterial({ map: floorTexture(), transparent: true, depthWrite: false, opacity: 0.55 }),
+  );
+  grid.rotation.x = -Math.PI / 2;
+  grid.position.y = 0.001;
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(8 * size, 8 * size),
+    new THREE.ShadowMaterial({ opacity: 0.5 }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.receiveShadow = true;
+  return [key, rim, new THREE.HemisphereLight("#f6ecd8", "#2a261d", 1.05), shadow, grid];
+}
+
 interface Pose {
   poses: Bones[];
   view: StageView;
@@ -292,38 +332,8 @@ export class StageScene {
     private canvas: HTMLCanvasElement,
     private options: Options = {},
   ) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
-
-    const key = new THREE.DirectionalLight("#fff1dc", 3.1);
-    key.position.set(1.8, 4.2, -2.6);
-    key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    key.shadow.radius = 5;
-    key.shadow.bias = -0.0004;
-    key.shadow.normalBias = 0.02;
-    Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 2.6, bottom: -1.6, near: 0.5, far: 10 });
-    const rim = new THREE.DirectionalLight("#9fd8cb", 1.5);
-    rim.position.set(-2.5, 2.4, 3.2);
-    this.scene.add(key, rim, new THREE.HemisphereLight("#f6ecd8", "#2a261d", 1.05));
-
-    const grid = new THREE.Mesh(
-      new THREE.PlaneGeometry(8, 8),
-      new THREE.MeshBasicMaterial({ map: floorTexture(), transparent: true, depthWrite: false, opacity: 0.55 }),
-    );
-    grid.rotation.x = -Math.PI / 2;
-    grid.position.y = 0.001;
-    const shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(8, 8),
-      new THREE.ShadowMaterial({ opacity: 0.5 }),
-    );
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.receiveShadow = true;
-    this.scene.add(shadow, grid, this.figure.group, this.box, this.next);
+    this.renderer = studio(canvas);
+    this.scene.add(...room(-1), this.figure.group, this.box, this.next);
 
     this.dims = {
       pickHeight: new Dimension(this.dimMaterial),

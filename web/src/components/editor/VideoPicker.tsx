@@ -1,10 +1,11 @@
 "use client";
 
 import { Video } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type RefObject } from "react";
 import { NumberField } from "@/components/ui/Fields";
-import type { PeopleMeasurement, VideoMeasurement } from "@/contracts/types";
+import type { Clip, PeopleMeasurement, VideoMeasurement } from "@/contracts/types";
 import { measureVideo } from "@/lib/api";
+import { clipOf } from "@/lib/clip";
 import { cn } from "@/lib/cn";
 import { ClipPeople } from "./ClipPeople";
 
@@ -13,9 +14,11 @@ const MAX_MB = 30;
 /** Sends one CCTV clip off to be measured. The numbers it finds are a starting
     point that the user checks, never a final answer. */
 export function VideoPicker({
+  video,
   onMeasured,
 }: {
-  onMeasured: (measurement: VideoMeasurement) => void;
+  video: RefObject<HTMLVideoElement | null>;
+  onMeasured: (measurement: VideoMeasurement, clip: Clip | null) => void;
 }) {
   const id = useId();
   const [stature, setStature] = useState(165);
@@ -39,8 +42,9 @@ export function VideoPicker({
       const people = await measureVideo(file, stature);
       setFound({ clip: file, people });
       // Whoever was seen lifting comes first. The user can pick someone else.
-      const all = people.people.map((p) => p.measurement);
-      onMeasured(all.find((m) => m.lifts_seen > 0) ?? all[0]);
+      const first = people.people.find((p) => p.measurement.lifts_seen > 0) ?? people.people[0];
+      const heights = Object.fromEntries(people.people.map((p) => [p.label, p.stature_cm]));
+      onMeasured(first.measurement, clipOf(people, heights, first.label));
     } catch (error) {
       setProblem((error as Error).message);
     } finally {
@@ -90,9 +94,9 @@ export function VideoPicker({
           }}
         />
         <Video className="mb-1 size-6 text-text-dim" />
-        <span className="font-medium">{busy ? "Measuring the lift…" : "Choose a CCTV clip, or drop it here"}</span>
+        <span className="font-medium">{busy ? "Following everyone in the clip…" : "Choose a CCTV clip, or drop it here"}</span>
         <span className="text-sm text-text-dim">
-          {busy ?? "One job being done, with the whole body and the floor in view"}
+          {busy ? `${busy}. This takes about three times as long as the clip.` : "One job being done, with the whole body and the floor in view"}
         </span>
       </label>
       <div role="status" className="text-sm empty:hidden">
@@ -103,11 +107,13 @@ export function VideoPicker({
           key={`${found.clip.name} ${found.clip.lastModified}`}
           clip={found.clip}
           found={found.people}
+          video={video}
           onMeasured={onMeasured}
         />
       )}
       <p className="text-sm text-text-dim">
-        Make sure the worker knows and agrees. The clip is measured and then deleted.
+        Make sure the worker knows and agrees. The clip is measured and then deleted. We keep
+        only how the joints moved, and no picture of anyone.
       </p>
     </div>
   );

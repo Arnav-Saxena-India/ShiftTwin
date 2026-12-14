@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/Button";
 import { NumberField } from "@/components/ui/Fields";
 import { Segmented } from "@/components/ui/Segmented";
-import type { PeopleMeasurement, PersonBox, PostureTime, VideoMeasurement } from "@/contracts/types";
+import type { Clip, PeopleMeasurement, PersonBox, PostureTime, VideoMeasurement } from "@/contracts/types";
 import { scorePostures } from "@/lib/api";
+import { clipOf } from "@/lib/clip";
 import { PostureStrip } from "./PostureStrip";
 
 /** Where someone is at this moment, or null while we can't see them. */
@@ -31,6 +32,12 @@ function atHeight(m: VideoMeasurement, from: number, to: number): VideoMeasureme
   };
 }
 
+const jumpTo = (player: HTMLVideoElement, seconds: number) => {
+  player.pause();
+  player.currentTime = seconds;
+  player.scrollIntoView({ block: "nearest", behavior: "smooth" });
+};
+
 /**
  * Everyone we could follow in a clip. The user says whose lift to use and how
  * tall each person is. Nobody is named, and nobody is compared with anyone.
@@ -38,14 +45,16 @@ function atHeight(m: VideoMeasurement, from: number, to: number): VideoMeasureme
 export function ClipPeople({
   clip,
   found,
+  video,
   onMeasured,
 }: {
   clip: File;
   found: PeopleMeasurement;
-  onMeasured: (measurement: VideoMeasurement) => void;
+  /** The player, so that the 3D replay can keep time with it. */
+  video: RefObject<HTMLVideoElement | null>;
+  onMeasured: (measurement: VideoMeasurement, clip: Clip | null) => void;
 }) {
   const { people } = found;
-  const video = useRef<HTMLVideoElement>(null);
   const [source, setSource] = useState<string | null>(null);
   const [now, setNow] = useState(0);
   const [who, setWho] = useState(
@@ -78,7 +87,7 @@ export function ClipPeople({
     };
     request = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(request);
-  }, [source]);
+  }, [source, video]);
 
   useEffect(() => {
     let current = true;
@@ -92,18 +101,16 @@ export function ClipPeople({
   }, [people]);
 
   const choose = (label: string, height: number) => {
+    const tall = { ...heights, [label]: height };
     setWho(label);
-    setHeights((old) => ({ ...old, [label]: height }));
+    setHeights(tall);
     const next = people.find((p) => p.label === label)!;
-    if (height >= 120 && height <= 220)
-      onMeasured(atHeight(next.measurement, next.stature_cm, height));
+    if (Object.values(tall).every((h) => h >= 120 && h <= 220))
+      onMeasured(atHeight(next.measurement, next.stature_cm, height), clipOf(found, tall, label));
   };
 
   const seek = (seconds: number) => {
-    if (!video.current) return;
-    video.current.pause();
-    video.current.currentTime = seconds;
-    video.current.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (video.current) jumpTo(video.current, seconds);
   };
 
   const lifts = measurement.lifts_seen;

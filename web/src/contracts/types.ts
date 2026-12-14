@@ -269,6 +269,51 @@ export interface AssessRequest {
   population: [Worker, ...Worker[]];
 }
 /**
+ * A load in someone's hands, between two moments in a clip.
+ *
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "Carry".
+ */
+export interface Carry {
+  pick: number;
+  place: number;
+}
+/**
+ * What we keep of a CCTV clip: how the joints moved, and never the footage.
+ *
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "Clip".
+ */
+export interface Clip {
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  people: [Movement] | [Movement, Movement] | [Movement, Movement, Movement];
+  /**
+   * Label of the person whose lift this station is
+   */
+  lift_by: string;
+}
+/**
+ * How one person moved, to replay a clip in 3D. Everyone from one clip shares
+ * one room: x to the right of the picture, y up from the floor, z towards the
+ * camera, all in whole centimetres.
+ *
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "Movement".
+ */
+export interface Movement {
+  label: string;
+  stature_cm: number;
+  seconds: number[];
+  /**
+   * For each moment, x, y, z of every joint in the order of `Joint`
+   */
+  points: number[][];
+  carries: Carry[];
+}
+/**
  * What the site allows. A missing field means the engine's default range.
  * To fix a value in place, set min equal to max.
  *
@@ -384,6 +429,7 @@ export interface PersonSeen {
    */
   boxes: PersonBox[];
   measurement: VideoMeasurement;
+  movement?: Movement | null;
 }
 /**
  * Where someone is in the picture, as fractions of its width and height, so
@@ -573,6 +619,7 @@ export interface Station {
    */
   population: [Worker, ...Worker[]];
   limits?: LayoutLimits2;
+  clip?: Clip | null;
   id: string;
   created_at: string;
   result?: OptimiseResult | null;
@@ -601,6 +648,7 @@ export interface StationInput {
    */
   population: [Worker, ...Worker[]];
   limits?: LayoutLimits3;
+  clip?: Clip | null;
 }
 /**
  * What the site allows. A missing field means the engine's default range.
