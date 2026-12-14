@@ -321,6 +321,27 @@ class PersonBox(Model):
     bottom: Fraction
 
 
+class Carry(Model):
+    """A load in someone's hands, between two moments in a clip."""
+
+    pick: NonNegative
+    place: NonNegative
+
+
+class Movement(Model):
+    """How one person moved, to replay a clip in 3D. Everyone from one clip shares
+    one room: x to the right of the picture, y up from the floor, z towards the
+    camera, all in whole centimetres."""
+
+    label: str
+    stature_cm: float
+    seconds: list[NonNegative]
+    points: list[list[int]] = Field(
+        description="For each moment, x, y, z of every joint in the order of `Joint`"
+    )
+    carries: list[Carry]
+
+
 class PersonSeen(Model):
     label: str = Field(
         description="Worker 1, 2, 3 from left to right. Never a name and never a ranking."
@@ -328,6 +349,7 @@ class PersonSeen(Model):
     stature_cm: float = Field(description="The height that their distances were scaled to")
     boxes: list[PersonBox] = Field(description="Two a second is plenty")
     measurement: VideoMeasurement
+    movement: Movement | None = None
 
 
 class PeopleMeasurement(Model):
@@ -410,12 +432,20 @@ class Advice(Model):
 # ------------------------------------------------------------- api, in and out
 
 
+class Clip(Model):
+    """What we keep of a CCTV clip: how the joints moved, and never the footage."""
+
+    people: Annotated[list[Movement], Field(min_length=1, max_length=3)]
+    lift_by: str = Field(description="Label of the person whose lift this station is")
+
+
 class StationInput(Model):
     name: Annotated[str, Field(min_length=1, max_length=80)]
     site: Annotated[str, Field(max_length=80)] = ""
     task: LiftTask
     population: Annotated[list[Worker], Field(min_length=1)]
     limits: LayoutLimits = LayoutLimits()
+    clip: Clip | None = None
 
 
 class Station(StationInput):

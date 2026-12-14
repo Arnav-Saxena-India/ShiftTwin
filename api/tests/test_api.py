@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from shifttwin_api.main import app, get_store
 from shifttwin_api.store import Store, database_url
-from shifttwin_contracts import SearchUpdate
+from shifttwin_contracts import Joint, SearchUpdate
 
 
 @pytest.fixture
@@ -45,6 +45,15 @@ def test_create_optimise_edit_delete(client):
 
     assert client.delete(path).status_code == 204
     assert client.get(path).status_code == 404
+
+
+def test_a_station_keeps_how_everyone_in_its_clip_moved(client):
+    person = {"label": "Worker 1", "stature_cm": 170, "seconds": [0, 0.1],
+              "points": [[0] * 3 * len(Joint)] * 2, "carries": [{"pick": 0, "place": 0.1}]}
+    clip = {"people": [person, {**person, "label": "Worker 2"}], "lift_by": "Worker 2"}
+    created = client.post("/stations", json={**new_station(client), "clip": clip}).json()
+    assert client.get(f"/stations/{created['id']}").json()["clip"] == clip
+    assert client.post("/stations", json=new_station(client)).json()["clip"] is None
 
 
 @pytest.mark.parametrize("load", [0, -5, "heavy"])

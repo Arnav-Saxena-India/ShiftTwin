@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from shifttwin_vision.lifts import find_lifts
+from shifttwin_vision.lifts import _turns, find_lifts
 from shifttwin_vision.measure import measure
 
 
@@ -63,6 +63,12 @@ def test_a_clip_with_no_lift_warns_instead_of_guessing(frames):
     assert found.lifts_seen == 0
     assert found.warnings
     assert found.pick_height_cm.confidence == 0
+
+
+def test_hands_go_out_to_a_surface_and_come_back():
+    out_and_back = [0, 0.2, 0.4, 0.2, 0.05, 0.3, 0.5, 0.48, 0.1, 0.12]
+    assert _turns(out_and_back, 0.1) == ([2, 6], [4, 8])
+    assert _turns([0, 0.05, 0.02, 0.06], 0.1) == ([], [])
 
 
 def backwards(frames):

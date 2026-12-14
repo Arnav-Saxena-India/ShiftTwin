@@ -94,12 +94,21 @@ def _scale(xyz: np.ndarray, stature_cm: float) -> np.ndarray:
     return xyz * (SHOULDER_TO_STATURE * stature_cm / 100 / shoulders)
 
 
-def _to_origin(xyz: np.ndarray) -> np.ndarray:
-    """Floor at y = 0, and x = z = 0 midway between the upright worker's ankles.
+PLANT_SECONDS = 0.3  # feet are steadier than one frame's guess of them
 
-    One shift for the whole clip, so a step towards the pick still shows."""
-    ankles = np.median(_mid(xyz, ANKLES)[_upright(xyz)], axis=0)
-    return xyz - np.array([ankles[0], _floor(xyz), ankles[2]])
+
+def _to_origin(seconds: np.ndarray, xyz: np.ndarray) -> np.ndarray:
+    """Floor at y = 0, and x = z = 0 midway between the ankles, in every frame.
+
+    MediaPipe measures everything from the hips, as if they never moved. When
+    someone bends their knees it is the feet that seem to rise, and the hands
+    would read up to 30 cm too high. Nobody jumps during a lift, so the lowest
+    heel or toe is put back on the floor."""
+    ankles = _mid(xyz, ANKLES)
+    feet = np.stack([ankles[:, 0], xyz[:, FEET, 1].min(axis=1), ankles[:, 2]], axis=1)
+    near = np.abs(seconds[:, None] - seconds[None, :]) <= PLANT_SECONDS / 2
+    feet = np.array([np.median(feet[row], axis=0) for row in near])
+    return xyz - feet[:, None, :]
 
 
 SMOOTHING_SECONDS = 0.15  # long enough to calm jitter, short enough to keep a lift
@@ -171,17 +180,21 @@ def _joints(xyz: np.ndarray) -> dict[Joint, np.ndarray]:
     return joints
 
 
-def to_station_axes(frames: list[RawFrame], *, stature_cm: float) -> list[PoseFrame]:
+def to_station_axes(frames: list[RawFrame], *, stature_cm: float, as_seen: bool = False) -> list[PoseFrame]:
     """Level the body first: a CCTV camera looks down, so its "up" is not ours.
     Then scale to the worker's real height, put the floor at y = 0 and the origin
     between the ankles, turn x towards the pick, and smooth out the jitter.
 
     MediaPipe has no l5s1, neck or hand joints. Derive them.
+
+    `as_seen` leaves them facing the way the camera saw them: x to the right of
+    the picture and z towards the camera.
     """
     if not frames:
         raise ValueError("No body was found in the clip")
     seconds, xyz, visibility = _to_arrays(frames)
-    xyz = _to_origin(_scale(_face_forward(_level(xyz)), stature_cm))
+    level = _level(xyz)
+    xyz = _to_origin(seconds, _scale(level if as_seen else _face_forward(level), stature_cm))
     xyz = _mirror_hidden_hand(xyz, visibility)
     joints = _joints(_smooth(seconds, xyz))
     return [

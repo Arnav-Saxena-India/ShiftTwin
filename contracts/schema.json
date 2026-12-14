@@ -181,6 +181,54 @@
       "title": "Candidate",
       "type": "object"
     },
+    "Carry": {
+      "additionalProperties": false,
+      "description": "A load in someone's hands, between two moments in a clip.",
+      "properties": {
+        "pick": {
+          "minimum": 0,
+          "title": "Pick",
+          "type": "number"
+        },
+        "place": {
+          "minimum": 0,
+          "title": "Place",
+          "type": "number"
+        }
+      },
+      "required": [
+        "pick",
+        "place"
+      ],
+      "title": "Carry",
+      "type": "object"
+    },
+    "Clip": {
+      "additionalProperties": false,
+      "description": "What we keep of a CCTV clip: how the joints moved, and never the footage.",
+      "properties": {
+        "people": {
+          "items": {
+            "$ref": "#/$defs/Movement"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "People",
+          "type": "array"
+        },
+        "lift_by": {
+          "description": "Label of the person whose lift this station is",
+          "title": "Lift By",
+          "type": "string"
+        }
+      },
+      "required": [
+        "people",
+        "lift_by"
+      ],
+      "title": "Clip",
+      "type": "object"
+    },
     "Grip": {
       "enum": [
         "good",
@@ -498,6 +546,55 @@
         "confidence"
       ],
       "title": "Measured",
+      "type": "object"
+    },
+    "Movement": {
+      "additionalProperties": false,
+      "description": "How one person moved, to replay a clip in 3D. Everyone from one clip shares\none room: x to the right of the picture, y up from the floor, z towards the\ncamera, all in whole centimetres.",
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "stature_cm": {
+          "title": "Stature Cm",
+          "type": "number"
+        },
+        "seconds": {
+          "items": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "title": "Seconds",
+          "type": "array"
+        },
+        "points": {
+          "description": "For each moment, x, y, z of every joint in the order of `Joint`",
+          "items": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "carries": {
+          "items": {
+            "$ref": "#/$defs/Carry"
+          },
+          "title": "Carries",
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "stature_cm",
+        "seconds",
+        "points",
+        "carries"
+      ],
+      "title": "Movement",
       "type": "object"
     },
     "Niosh": {
@@ -828,6 +925,17 @@
         },
         "measurement": {
           "$ref": "#/$defs/VideoMeasurement"
+        },
+        "movement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Movement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -1313,6 +1421,17 @@
             "turn_deg": null
           }
         },
+        "clip": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Clip"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "id": {
           "title": "Id",
           "type": "string"
@@ -1378,6 +1497,17 @@
             "place_distance_cm": null,
             "turn_deg": null
           }
+        },
+        "clip": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Clip"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

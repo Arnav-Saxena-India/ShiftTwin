@@ -16,6 +16,7 @@ from shifttwin_contracts import PeopleMeasurement, PersonBox, PersonSeen, VideoM
 from .body import to_station_axes
 from .landmarks import RawFrame, Track, _at_most, read_people, read_video
 from .measure import measure, with_camera_checks
+from .replay import movements
 
 MAX_BYTES = 30 * 1024 * 1024  # Cloud Run refuses anything over 32 MB
 # CCTV recorders often export AVI or MKV
@@ -89,19 +90,25 @@ def post_people(
     height for everyone. Labelled left to right: never a name, never a ranking."""
     with _clip(video) as path:
         tracks, passed = read_people(path)
-    people, unclear = [], 0
+    people, kept, unclear = [], [], 0
     for track in tracks:
         try:
             measurement = _measured(track.frames, stature_cm)
         except ValueError:
             unclear += 1
             continue
+        kept.append(track)
         people.append(PersonSeen(
             label=f"Worker {len(people) + 1}", stature_cm=stature_cm,
             boxes=_boxes(track), measurement=measurement,
         ))
     if not people:
         raise HTTPException(422, "We could not see a person in that clip for long enough to measure them.")
+    try:
+        for person, movement in zip(people, movements(kept, [p.label for p in people], stature_cm=stature_cm)):
+            person.movement = movement
+    except ValueError:
+        pass  # the numbers are still good without a replay
     warnings = []
     if passed:
         warnings.append(f"{_people(passed)} walked past and {'was' if passed == 1 else 'were'} left out.")

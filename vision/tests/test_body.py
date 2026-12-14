@@ -50,6 +50,19 @@ def test_origin_is_on_the_floor_between_the_ankles():
     assert joints[Joint.HEAD][1] > joints[Joint.PELVIS][1] > joints[Joint.KNEE_L][1]
 
 
+def test_the_feet_stay_on_the_floor_when_the_knees_bend():
+    """MediaPipe keeps the hips still, so a squat looks like the feet coming up."""
+    squat = standing()
+    for i in range(25, 33):
+        x, y, z, v = squat.landmarks[i]
+        squat.landmarks[i] = (x, y - 0.3, z, v)
+    frames = [RawFrame(i / 15, (squat if i >= 15 else standing()).landmarks) for i in range(30)]
+    found = to_station_axes(frames, stature_cm=170)
+    up, down = found[5].joints, found[25].joints
+    assert down[Joint.ANKLE_L][1] == pytest.approx(up[Joint.ANKLE_L][1], abs=0.02)
+    assert up[Joint.HAND_L][1] - down[Joint.HAND_L][1] > 0.2
+
+
 def test_camera_angle_does_not_change_the_body():
     front = to_station_axes([standing()] * 10, stature_cm=170)[5].joints
     side = to_station_axes([standing(yaw=1.2)] * 10, stature_cm=170)[5].joints

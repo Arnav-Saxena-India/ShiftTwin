@@ -19,6 +19,9 @@ DIP_SECONDS = 0.5  # a pick is the lowest point within this long either side
 MIN_DIP = 0.10  # m: the pick is at least this far below the clip's usual hand height
 STOP_SPEED = 0.4  # m/s: slower than this, the hands have stopped
 MIN_TRAVEL = 0.15  # m: the place is at least this far from the pick
+HANGING = 0.18  # m: hands hanging by the sides are about this far from the ankles
+CARRY_DEG = 20  # the elbows bend at least this much more with a load than without
+SWING = 0.10  # m: hands go out to a surface and come back by at least this much
 
 
 def hands(frames: list[PoseFrame]) -> np.ndarray:
@@ -39,11 +42,74 @@ def _first_lowest(t: np.ndarray, values: np.ndarray, half: float) -> np.ndarray:
     return np.array([lo[i] + np.argmin(values[lo[i]:hi[i]]) == i for i in range(len(t))])
 
 
+def _elbow_bend(frames: list[PoseFrame]) -> np.ndarray:
+    """(n,) degrees the elbows are bent, as the mean of both arms. 0 is a straight arm."""
+    bends = []
+    for s in ("l", "r"):
+        shoulder, elbow, wrist = (
+            np.array([f.joints[Joint(f"{name}_{s}")] for f in frames]) for name in ("shoulder", "elbow", "wrist")
+        )
+        upper, fore = elbow - shoulder, wrist - elbow
+        size = np.linalg.norm(upper, axis=1) * np.linalg.norm(fore, axis=1)
+        bends.append(np.degrees(np.arccos(np.clip((upper * fore).sum(axis=1) / np.maximum(size, 1e-6), -1, 1))))
+    return np.mean(bends, axis=0)
+
+
+def _turns(values: np.ndarray, swing: float) -> tuple[list[int], list[int]]:
+    """Peaks that rise and fall by at least `swing`, and the lowest point after each."""
+    peaks, valleys = [], []
+    top = low = 0
+    rising = False
+    for i, value in enumerate(values):
+        if rising:
+            if value > values[top]:
+                top = i
+            elif values[top] - value >= swing:
+                peaks.append(top)
+                rising, low = False, i
+        elif value < values[low]:
+            low = i
+        elif value - values[low] >= swing:
+            valleys.append(low)
+            rising, top = True, i
+    if rising:  # the clip ends with the hands at a surface
+        peaks.append(top)
+    return peaks, [*valleys[1:], low][: len(peaks)]
+
+
+def _between_surfaces(frames: list[PoseFrame], path: np.ndarray, out: np.ndarray) -> list[Lift]:
+    """Each time the hands go out to a surface they either take the load or leave it.
+    So surfaces pair up: pick, place, pick, place."""
+    hips = float(np.quantile([f.joints[Joint.PELVIS][1] for f in frames], 0.75))
+    away = np.hypot(path[:, 1] - hips, out - HANGING)  # from where empty hands hang
+    touches, rests = _turns(away, SWING)
+    if len(touches) < 2:
+        return []
+    # A clip can start halfway through a lift. Elbows bend to carry a load and
+    # straighten when the hands are empty, so that says which pairs are carries.
+    bend = _elbow_bend(frames)
+    carried = [bend[rests[i]] for i in range(len(touches) - 1)]
+    start = 0
+    if len(touches) > 2 and np.mean(carried[1::2]) > np.mean(carried[0::2]) + CARRY_DEG:
+        start = 1
+    pairs = zip(touches[start::2], touches[start + 1 :: 2])
+    return [Lift(int(a), int(b)) for a, b in pairs if np.linalg.norm(path[b] - path[a]) >= MIN_TRAVEL]
+
+
 def find_lifts(frames: list[PoseFrame]) -> list[Lift]:
-    """The load is low at a dip in hand height. A lift stops there and then at a
-    surface further on; a lowering stops at a surface first, then at the dip."""
+    """Lifts and lowerings, in the order they happen."""
     if len(frames) < 3:
         return []
+    t = np.array([f.seconds for f in frames])
+    path = _smooth(t, hands(frames)[:, None, :])[:, 0]
+    # A surface at hip height, close to the body, is where hands hang anyway. The
+    # dips still show those.
+    return _between_surfaces(frames, path, reach(frames, path)) or _from_dips(frames)
+
+
+def _from_dips(frames: list[PoseFrame]) -> list[Lift]:
+    """The load is low at a dip in hand height. A lift stops there and then at a
+    surface further on; a lowering stops at a surface first, then at the dip."""
     t = np.array([f.seconds for f in frames])
     path = _smooth(t, hands(frames)[:, None, :])[:, 0]
     height, out = path[:, 1], reach(frames, path)
