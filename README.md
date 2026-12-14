@@ -2,6 +2,8 @@
 
 **Fix the workstation, not the worker.**
 
+**Live demo:** https://shift-twin.vercel.app/
+
 Take one lift from the CCTV you already have. ShiftTwin replays it across a whole
 shift, searches thousands of station layouts, and tells you what to move. One
 change helps everyone who uses that station.
