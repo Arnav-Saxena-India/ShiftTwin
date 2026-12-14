@@ -374,6 +374,48 @@ export interface ReplaySample {
   risk: number;
 }
 /**
+ * What the search says while it runs. The first update has today's layout,
+ * the last has the result, and the rest have one round of layouts each.
+ *
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "SearchUpdate".
+ */
+export interface SearchUpdate {
+  today?: Assessment | null;
+  tested?: number;
+  /**
+   * How many of those tested are under both limits
+   */
+  under_limits?: number;
+  /**
+   * Some of this round's layouts, in the order they were tried
+   */
+  tried?: TriedLayout[];
+  result?: OptimiseResult | null;
+  /**
+   * Why the search stopped. Nothing comes after this.
+   */
+  problem?: string | null;
+}
+/**
+ * One layout from the search, with the worker who has it worst.
+ *
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "TriedLayout".
+ */
+export interface TriedLayout {
+  layout: Layout;
+  /**
+   * Label of the worker with the most damage
+   */
+  worker: string;
+  lifting_index: number | null;
+  /**
+   * For that worker
+   */
+  damage: number;
+}
+/**
  * This interface was referenced by `ShiftTwin`'s JSON-Schema
  * via the `definition` "ShiftReplay".
  */

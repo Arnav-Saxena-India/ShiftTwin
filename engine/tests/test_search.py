@@ -1,7 +1,7 @@
 import pytest
 
 from shifttwin_contracts import LayoutLimits, OptimiseRequest, Range
-from shifttwin_engine import assess, optimise, replay
+from shifttwin_engine import assess, lifft, live_search, optimise, replay
 from shifttwin_engine.lifft import limit_damage
 from shifttwin_engine.optimise import FIELDS, NoLayout, effort
 
@@ -143,3 +143,29 @@ def test_effort_counts_how_much_of_the_station_moves(task):
 
 def test_it_tests_as_many_layouts_as_it_was_asked_to(task, population):
     assert optimise(OptimiseRequest(task=task, population=population)).layouts_tested >= 3000
+
+
+def test_the_live_search_tells_the_same_story(task, population):
+    request = OptimiseRequest(task=task, population=population, trials=400)
+    first, *rounds, last = live_search(request)
+    answer = optimise(request)
+    assert first.today == answer.before
+    assert last.result.model_dump(exclude={"seconds"}) == answer.model_dump(exclude={"seconds"})
+    assert not any(r.today or r.result or r.problem for r in rounds)
+    tested = [r.tested for r in (*rounds, last)]
+    assert tested == sorted(tested) and tested[-1] == answer.layouts_tested
+
+
+def test_the_live_search_counts_every_safe_layout_and_shows_some(task, population):
+    _, *rounds, _ = live_search(OptimiseRequest(task=task, population=population, trials=400))
+    limit = lifft.limit_damage()
+    seen = 0
+    for now in rounds:
+        safe = [t for t in now.tried if (t.lifting_index or 9) <= 1 and t.damage <= limit]
+        assert len(now.tried) <= 32
+        assert len(safe) <= now.under_limits
+        if now.under_limits > seen:
+            assert safe, "a round that found a safe layout has to show one"
+        seen = now.under_limits
+    assert seen
+    assert {t.worker for r in rounds for t in r.tried} <= {w.label for w in population}

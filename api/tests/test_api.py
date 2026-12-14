@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from shifttwin_api.main import app, get_store
 from shifttwin_api.store import Store, database_url
+from shifttwin_contracts import SearchUpdate
 
 
 @pytest.fixture
@@ -100,3 +101,42 @@ def test_a_station_deleted_during_the_search_stays_deleted(client, monkeypatch):
     monkeypatch.setattr(main, "post_optimise", delete_while_searching)
     assert client.post(f"{path}/optimise").status_code == 404
     assert client.get(path).status_code == 404
+
+
+def live(client, path):
+    response = client.post(f"{path}/search")
+    assert response.status_code == 200
+    return [SearchUpdate.model_validate_json(line) for line in response.text.splitlines()]
+
+
+def test_the_live_search_saves_its_result(client):
+    path = f"/stations/{client.post('/stations', json=new_station(client)).json()['id']}"
+    first, *rounds, last = live(client, path)
+    assert first.today and any(r.tried for r in rounds)
+    assert client.get(path).json()["result"] == last.result.model_dump(mode="json")
+
+
+def test_the_live_search_says_why_it_stopped(client):
+    body = new_station(client)
+    body["limits"] = {"pick_distance_cm": {"min": 119, "max": 120}}
+    path = f"/stations/{client.post('/stations', json=body).json()['id']}"
+    *_, last = live(client, path)
+    assert last.problem and not last.result
+    assert client.get(path).json()["result"] is None
+
+
+def test_the_live_search_does_not_undo_an_edit(client, monkeypatch):
+    import shifttwin_api.main as main
+
+    body = new_station(client)
+    path = f"/stations/{client.post('/stations', json=body).json()['id']}"
+    search = main.live_search
+
+    def edit_while_searching(request):
+        client.put(path, json={**body, "name": "Edited meanwhile"})
+        return search(request)
+
+    monkeypatch.setattr(main, "live_search", edit_while_searching)
+    *_, last = live(client, path)
+    assert "changed this station" in last.problem
+    assert client.get(path).json()["result"] is None

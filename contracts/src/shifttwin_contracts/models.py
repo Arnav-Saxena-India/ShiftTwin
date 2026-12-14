@@ -258,6 +258,33 @@ class OptimiseResult(Model):
     source: Source
 
 
+class TriedLayout(Model):
+    """One layout from the search, with the worker who has it worst."""
+
+    layout: Layout
+    worker: str = Field(description="Label of the worker with the most damage")
+    lifting_index: Positive | None
+    damage: NonNegative = Field(description="For that worker")
+
+
+class SearchUpdate(Model):
+    """What the search says while it runs. The first update has today's layout,
+    the last has the result, and the rest have one round of layouts each."""
+
+    today: Assessment | None = None
+    tested: Annotated[int, Field(ge=0)] = 0
+    under_limits: Annotated[int, Field(ge=0)] = Field(
+        default=0, description="How many of those tested are under both limits"
+    )
+    tried: list[TriedLayout] = Field(
+        default=[], description="Some of this round's layouts, in the order they were tried"
+    )
+    result: OptimiseResult | None = None
+    problem: str | None = Field(
+        default=None, description="Why the search stopped. Nothing comes after this."
+    )
+
+
 # ---------------------------------------------------------- vision, out
 
 

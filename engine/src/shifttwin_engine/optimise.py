@@ -13,7 +13,9 @@ nobody's back load may rise, and nobody's posture may become high-risk.
 import math
 import random
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import chain
 
 import optuna
 
@@ -24,6 +26,8 @@ from shifttwin_contracts import (
     LayoutChange,
     OptimiseRequest,
     OptimiseResult,
+    SearchUpdate,
+    TriedLayout,
 )
 
 from .lifft import limit_damage
@@ -48,6 +52,7 @@ START_COST = 0.3  # of one field's effort, spent as soon as it moves at all
 OPTUNA_SHARE = 1 / 3  # of the trials. Its bookkeeping costs more than our scoring.
 GENERATION = 50
 DRAWN = 400  # layouts sent back for the chart
+SHOWN = 32  # layouts sent out from each round while the search runs
 CLOSE_ENOUGH = 1.02
 HIGH_POSTURE = 8  # where REBA says "high risk"
 
@@ -89,6 +94,10 @@ class Tried:
         that the NIOSH equation can't cover ranks after every one that it can."""
         share = max(self.lifting_index or 0, self.damage / limit_damage())
         return self.lifting_index is None, share
+
+    @property
+    def safe(self) -> bool:
+        return self.over <= (False, 1)
 
 
 def _bounds(field: str) -> tuple[float, float]:
@@ -133,6 +142,7 @@ class _Search:
         self.bench = Bench(request.task, request.population)
         self.dice = random.Random(request.seed)
         self.tried: dict[tuple[float, ...], Tried] = {}
+        self.best: Tried | None = None
 
     def score(self, layouts: list[Layout]) -> list[Tried]:
         keys = [tuple(getattr(layout, f) for f in FIELDS) for layout in layouts]
@@ -148,7 +158,7 @@ class _Search:
     def nearest(self, field: str, wanted: float) -> float:
         return min(self.choices[field], key=lambda v: abs(v - wanted))
 
-    def explore(self) -> None:
+    def explore(self) -> Iterator[list[Tried]]:
         """NSGA-II over both goals. Each field is first asked whether to move at
         all, because the cheapest fixes leave most of the station alone."""
         free = [f for f in FIELDS if len(self.choices[f]) > 1]
@@ -160,7 +170,7 @@ class _Search:
             "place_distance_cm": self.choices["place_distance_cm"][0],
             "turn_deg": self.choices["turn_deg"][0],
         }
-        self.score([Layout(**stay), Layout(**ideal)])
+        yield self.score([Layout(**stay), Layout(**ideal)])
         if not free:
             return
 
@@ -189,14 +199,16 @@ class _Search:
                 )
                 for t in trials
             ]
-            for trial, found in zip(trials, self.score(layouts)):
+            scored = self.score(layouts)
+            for trial, found in zip(trials, scored):
                 if math.isfinite(found.damage):
                     study.tell(trial, (found.damage, found.effort))
                 else:
                     study.tell(trial, state=optuna.trial.TrialState.FAIL)
             left -= len(trials)
+            yield scored
 
-    def sharpen(self) -> None:
+    def sharpen(self) -> Iterator[list[Tried]]:
         """Try small changes to the best layouts until the trials are used up."""
         for _ in range(100):
             missing = self.request.trials - len(self.tried)
@@ -206,7 +218,9 @@ class _Search:
             front = [tried[i] for i in sorted(_front(tried))]
             if not front:
                 return
-            self.score([self._nudged(self.dice.choice(front).layout) for _ in range(min(300, missing))])
+            yield self.score(
+                [self._nudged(self.dice.choice(front).layout) for _ in range(min(300, missing))]
+            )
 
     def _nudged(self, layout: Layout) -> Layout:
         values = {}
@@ -227,8 +241,8 @@ class _Search:
     def reachable(self) -> list[Tried]:
         return [t for t in self.tried.values() if math.isfinite(t.damage)]
 
-    def recommend(self, before: Assessment) -> Tried:
-        """The least work that is enough, for every worker."""
+    def recommend(self, before: Assessment) -> Iterator[list[Tried]]:
+        """Find `best`, the least work that is enough for every worker."""
         today = self.bench.damages([before.layout])[0]
         allowed = [max(w.reba.score, HIGH_POSTURE - 1) for w in before.workers]
 
@@ -245,7 +259,8 @@ class _Search:
         # rule out today's layout and everything left is worse for someone.
         closest = next((t for t in sorted(options, key=lambda t: t.over) if kind(t)), None)
         if closest is None:
-            return min(options, key=lambda t: t.over)
+            self.best = min(options, key=lambda t: t.over)
+            return
         uncovered, share = closest.over
         enough = (uncovered, 1 if share <= 1 else share * CLOSE_ENOUGH)
 
@@ -253,19 +268,21 @@ class _Search:
             by_effort = sorted(found, key=lambda t: (t.effort, t.damage))
             return next((t for t in by_effort if t.over <= enough and kind(t)), None)
 
-        best = first_good(options) or closest
+        self.best = first_good(options) or closest
         # The search is random, so it can move things further than it needs to.
         # Walk each field back towards today for as long as the layout stays good.
         while True:
             nearer = []
             for field in FIELDS:
-                now, there = getattr(self.now, field), getattr(best.layout, field)
+                now, there = getattr(self.now, field), getattr(self.best.layout, field)
                 steps = [v for v in self.choices[field] if abs(v - now) < abs(there - now)]
-                nearer += [best.layout.model_copy(update={field: v}) for v in steps]
-            better = first_good(self.score(nearer))
+                nearer += [self.best.layout.model_copy(update={field: v}) for v in steps]
+            scored = self.score(nearer)
+            yield scored
+            better = first_good(scored)
             if better is None:
-                return best
-            best = better
+                return
+            self.best = better
 
 
 def _front(tried: list[Tried]) -> set[int]:
@@ -279,13 +296,48 @@ def _front(tried: list[Tried]) -> set[int]:
     return front
 
 
+def _spread(items: list, room: int) -> list:
+    """At most `room` of them, evenly spaced and still in order."""
+    step = max(1, len(items) / room) if room else len(items) + 1
+    return [items[int(i * step)] for i in range(min(room, len(items)))]
+
+
 def optimise(request: OptimiseRequest) -> OptimiseResult:
+    *_, last = live_search(request)
+    return last.result
+
+
+def live_search(request: OptimiseRequest) -> Iterator[SearchUpdate]:
+    """The same search, told round by round. The last update has the result."""
     started = time.perf_counter()
     before = assess(request.task, request.population)
+    yield SearchUpdate(today=before)
     search = _Search(request)
-    search.explore()
-    search.sharpen()
-    best = search.recommend(before)
+
+    def tell(scored: list[Tried]) -> SearchUpdate:
+        """Safe layouts are rare, so a round that found one always shows one."""
+        found = [t for t in scored if math.isfinite(t.damage)]
+        safe = [i for i, t in enumerate(found) if t.safe]
+        rest = [i for i, t in enumerate(found) if not t.safe]
+        room = math.ceil(SHOWN * len(safe) / len(found)) if found else 0
+        shown = sorted(_spread(safe, room) + _spread(rest, SHOWN - room))
+        return SearchUpdate(
+            tested=len(search.tried),
+            under_limits=sum(t.safe for t in search.tried.values()),
+            tried=[
+                TriedLayout(
+                    layout=found[i].layout,
+                    worker=request.population[found[i].damages.index(found[i].damage)].label,
+                    lifting_index=found[i].lifting_index,
+                    damage=found[i].damage,
+                )
+                for i in shown
+            ],
+        )
+
+    rounds = chain(search.explore(), search.sharpen(), search.recommend(before))
+    yield from map(tell, rounds)
+    best = search.best
     after = assess(
         request.task.model_copy(update={"layout": best.layout}), request.population
     )
@@ -300,7 +352,7 @@ def optimise(request: OptimiseRequest) -> OptimiseResult:
     def worst(assessment):
         return max(w.shift.damage for w in assessment.workers)
 
-    return OptimiseResult(
+    result = OptimiseResult(
         before=before,
         after=after,
         changes=[
@@ -324,4 +376,9 @@ def optimise(request: OptimiseRequest) -> OptimiseResult:
         damage_cut_pct=100 * (1 - worst(after) / worst(before)),
         seconds=time.perf_counter() - started,
         source="engine",
+    )
+    yield SearchUpdate(
+        tested=len(search.tried),
+        under_limits=sum(t.safe for t in search.tried.values()),
+        result=result,
     )

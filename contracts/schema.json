@@ -903,6 +903,71 @@
       "title": "ReplaySample",
       "type": "object"
     },
+    "SearchUpdate": {
+      "additionalProperties": false,
+      "description": "What the search says while it runs. The first update has today's layout,\nthe last has the result, and the rest have one round of layouts each.",
+      "properties": {
+        "today": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Assessment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tested": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tested",
+          "type": "integer"
+        },
+        "under_limits": {
+          "default": 0,
+          "description": "How many of those tested are under both limits",
+          "minimum": 0,
+          "title": "Under Limits",
+          "type": "integer"
+        },
+        "tried": {
+          "default": [],
+          "description": "Some of this round's layouts, in the order they were tried",
+          "items": {
+            "$ref": "#/$defs/TriedLayout"
+          },
+          "title": "Tried",
+          "type": "array"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OptimiseResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why the search stopped. Nothing comes after this.",
+          "title": "Problem"
+        }
+      },
+      "title": "SearchUpdate",
+      "type": "object"
+    },
     "ShiftLoad": {
       "additionalProperties": false,
       "description": "LiFFT over a whole shift.",
@@ -1101,6 +1166,46 @@
         "population"
       ],
       "title": "StationInput",
+      "type": "object"
+    },
+    "TriedLayout": {
+      "additionalProperties": false,
+      "description": "One layout from the search, with the worker who has it worst.",
+      "properties": {
+        "layout": {
+          "$ref": "#/$defs/Layout"
+        },
+        "worker": {
+          "description": "Label of the worker with the most damage",
+          "title": "Worker",
+          "type": "string"
+        },
+        "lifting_index": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lifting Index"
+        },
+        "damage": {
+          "description": "For that worker",
+          "minimum": 0,
+          "title": "Damage",
+          "type": "number"
+        }
+      },
+      "required": [
+        "layout",
+        "worker",
+        "lifting_index",
+        "damage"
+      ],
+      "title": "TriedLayout",
       "type": "object"
     },
     "Understood": {
