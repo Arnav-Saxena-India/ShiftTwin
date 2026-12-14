@@ -40,10 +40,8 @@ def _first_lowest(t: np.ndarray, values: np.ndarray, half: float) -> np.ndarray:
 
 
 def find_lifts(frames: list[PoseFrame]) -> list[Lift]:
-    """The hands stop at the pick, travel, then stop at the place.
-
-    ponytail: the pick is found as a dip in hand height, so lowering tasks
-    (high pick, low place) are missed; find them from reach stops if we film any."""
+    """The load is low at a dip in hand height. A lift stops there and then at a
+    surface further on; a lowering stops at a surface first, then at the dip."""
     if len(frames) < 3:
         return []
     t = np.array([f.seconds for f in frames])
@@ -56,15 +54,26 @@ def find_lifts(frames: list[PoseFrame]) -> list[Lift]:
     behind = np.stack([np.interp(t - step, t, path[:, k]) for k in range(3)], axis=1)
     speed = np.linalg.norm(ahead - behind, axis=1) / (2 * step)
 
-    picks = np.flatnonzero(_first_lowest(t, height, DIP_SECONDS) & (height < np.median(height) - MIN_DIP))
-    stops = _first_lowest(t, speed, 0.15) & (speed < STOP_SPEED)
+    dips = np.flatnonzero(_first_lowest(t, height, DIP_SECONDS) & (height < np.median(height) - MIN_DIP))
+    stops = np.flatnonzero(_first_lowest(t, speed, 0.15) & (speed < STOP_SPEED))
+
+    # Between two dips the hands come back to the body: the stop with the least
+    # reach. Stops before it belong to the first dip, stops after it to the second.
+    # shortcut: with no rest between tasks a pause at the top of a lift can be
+    # taken for the rest; time how long each stop lasts if real clips do that.
+    bounds = [-1]
+    for a, b in zip(dips, dips[1:]):
+        between = stops[(stops > a) & (stops < b)]
+        bounds.append(int(between[np.argmin(out[between])]) if len(between) else int(a + b) // 2)
+    bounds.append(len(frames))
 
     lifts = []
-    for pick, end in zip(picks, [*picks[1:], len(frames)]):
-        moved = np.linalg.norm(path[pick:end] - path[pick], axis=1) >= MIN_TRAVEL
-        candidates = pick + np.flatnonzero(stops[pick:end] & moved)
+    for k, dip in enumerate(dips):
+        mine = stops[(stops > bounds[k]) & (stops < bounds[k + 1]) & (stops != dip)]
+        candidates = mine[np.linalg.norm(path[mine] - path[dip], axis=1) >= MIN_TRAVEL]
         if len(candidates):
-            # The stop where the hands reach furthest out: putting the load
-            # on a surface, not pausing at the top of the lift.
-            lifts.append(Lift(int(pick), int(candidates[np.argmax(out[candidates])])))
+            # The stop where the hands reach furthest out: the load on a
+            # surface, not the rest or a pause at the top of the lift.
+            other = int(candidates[np.argmax(out[candidates])])
+            lifts.append(Lift(int(dip), other) if other > dip else Lift(other, int(dip)))
     return lifts
