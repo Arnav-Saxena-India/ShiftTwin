@@ -2,11 +2,11 @@
 
 import { Video } from "lucide-react";
 import { useId, useState } from "react";
-import { SampleBadge } from "@/components/SampleBadge";
 import { NumberField } from "@/components/ui/Fields";
-import type { VideoMeasurement } from "@/contracts/types";
+import type { PeopleMeasurement, VideoMeasurement } from "@/contracts/types";
 import { measureVideo } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { ClipPeople } from "./ClipPeople";
 
 const MAX_MB = 30;
 
@@ -22,7 +22,7 @@ export function VideoPicker({
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [found, setFound] = useState<VideoMeasurement | null>(null);
+  const [found, setFound] = useState<{ clip: File; people: PeopleMeasurement } | null>(null);
 
   const send = async (file: File | undefined) => {
     if (!file || busy) return;
@@ -36,9 +36,11 @@ export function VideoPicker({
     setProblem(null);
     setBusy(file.name);
     try {
-      const measurement = await measureVideo(file, stature);
-      setFound(measurement);
-      onMeasured(measurement);
+      const people = await measureVideo(file, stature);
+      setFound({ clip: file, people });
+      // Whoever was seen lifting comes first. The user can pick someone else.
+      const all = people.people.map((p) => p.measurement);
+      onMeasured(all.find((m) => m.lifts_seen > 0) ?? all[0]);
     } catch (error) {
       setProblem((error as Error).message);
     } finally {
@@ -90,33 +92,20 @@ export function VideoPicker({
         <Video className="mb-1 size-6 text-text-dim" />
         <span className="font-medium">{busy ? "Measuring the lift…" : "Choose a CCTV clip, or drop it here"}</span>
         <span className="text-sm text-text-dim">
-          {busy ?? "One worker lifting, with the whole body and the floor in view"}
+          {busy ?? "One job being done, with the whole body and the floor in view"}
         </span>
       </label>
       <div role="status" className="text-sm empty:hidden">
         {problem && <p className="text-before">{problem}</p>}
-        {found && (
-          <div className="space-y-2">
-            {found.source === "sample" ? (
-              <p className="flex flex-wrap items-center gap-2">
-                <SampleBadge /> CCTV measuring isn&apos;t finished yet, so these are example
-                numbers and not yours. Please type in your own below.
-              </p>
-            ) : found.lifts_seen > 0 && (
-              <p>
-                Found {found.lifts_seen} {found.lifts_seen === 1 ? "lift" : "lifts"}. The numbers below
-                are filled in. Please check them.
-              </p>
-            )}
-            {found.source === "video" &&
-              found.warnings.map((warning) => (
-                <p key={warning} className="text-text-dim">
-                  {warning}
-                </p>
-              ))}
-          </div>
-        )}
       </div>
+      {found && (
+        <ClipPeople
+          key={`${found.clip.name} ${found.clip.lastModified}`}
+          clip={found.clip}
+          found={found.people}
+          onMeasured={onMeasured}
+        />
+      )}
       <p className="text-sm text-text-dim">
         Make sure the worker knows and agrees. The clip is measured and then deleted.
       </p>

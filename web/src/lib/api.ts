@@ -3,6 +3,9 @@ import type {
   Language,
   OptimiseResult,
   ParsedLimits,
+  PeopleMeasurement,
+  PoseFrame,
+  PostureTime,
   SearchUpdate,
   Station,
   StationInput,
@@ -158,9 +161,35 @@ export async function getAdvice(station: Station, language: Language): Promise<A
   return about === ours && language === "en" ? advice : null;
 }
 
-export function measureVideo(video: File, statureCm: number): Promise<VideoMeasurement> {
+/** True when a server is running, but is too old to know about this request. */
+const missing = (error: unknown) =>
+  error instanceof ApiError && (error.status === 404 || error.status === 405);
+
+/** Measures everyone in the clip, or the one main worker on an older server. */
+export async function measureVideo(video: File, statureCm: number): Promise<PeopleMeasurement> {
   const form = new FormData();
   form.append("video", video);
   form.append("stature_cm", String(statureCm));
-  return call<VideoMeasurement>("/vision/measure", { method: "POST", body: form }, 180);
+  const init = { method: "POST", body: form };
+  try {
+    return await call<PeopleMeasurement>("/vision/people", init, 240);
+  } catch (error) {
+    if (!missing(error)) throw error;
+  }
+  const measurement = await call<VideoMeasurement>("/vision/measure", init, 180);
+  return {
+    people: [{ label: "Worker 1", stature_cm: statureCm, boxes: [], measurement }],
+    warnings: [],
+  };
+}
+
+/** Time spent in risky postures. Null when the server can't work that out. */
+export async function scorePostures(frames: PoseFrame[]): Promise<PostureTime | null> {
+  if (frames.length < 2) return null;
+  try {
+    return await call<PostureTime>("/engine/posture", send("POST", { frames }), 60);
+  } catch (error) {
+    if (missing(error)) return null;
+    throw error;
+  }
 }
