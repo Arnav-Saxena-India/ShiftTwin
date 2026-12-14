@@ -12,7 +12,7 @@ fine-tune a small language model for that one job on
 | Training data | 3,000 sentences with their answers, made by [`make_data.py`](../make_data.py). No personal data. |
 | Extra rows made by Adaption | None |
 | Run | [`run.json`](run.json), read back from Adaption |
-| **Status** | **Training started on 15 December 2026. No result yet.** |
+| **Result** | **Finished in 18 minutes on 15 December 2026. Beat the base model in 56.2% of comparisons, below AutoScientist's 70% target. One of up to three rounds was run.** |
 
 [`sample.csv`](sample.csv) shows ten of the training rows.
 

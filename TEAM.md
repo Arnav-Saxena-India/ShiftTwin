@@ -100,7 +100,7 @@ Everyone works on the same step at the same time.
 | **1. Basics** | LiFFT and NIOSH (done) | Read a CCTV clip, level and scale the body (done) | Turn site limits into ranges (done) | Update the deck, find internet clips |
 | **2. Core** | Posture, REBA, replay (done) | Find lifts, measure the station (done) | Explain the fix in English (done) | Body sizes, competitor check |
 | **3. Join** | Layout search, live scores on the site (done) | Confidence and warnings, test on internet clips (done) | Put the API and site online | Ergonomist check, demo script |
-| **4. Polish** | Check the demo from start to finish | Awkward footage: dark, crowded, blocked view | Hindi (done), fine-tune on Adaption (training) | Rehearse, record a backup demo |
+| **4. Polish** | Check the demo from start to finish | Awkward footage: dark, crowded, blocked view | Hindi (done), fine-tune on Adaption (done) | Rehearse, record a backup demo |
 
 At the end of each step, everyone opens a pull request and we run the whole app
 together once.
