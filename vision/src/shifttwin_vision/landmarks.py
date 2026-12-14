@@ -4,6 +4,7 @@ import os
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from statistics import median
 
 
 @dataclass(frozen=True)
@@ -28,8 +29,21 @@ FIND_PER_SECOND = 2  # looking is slow: it searches the whole picture and every 
 FOLLOW_PER_SECOND = 15  # on our test clips, 30 a second gave the same heights in twice the time
 MARGIN = 0.75  # the crop reaches this many body heights beyond the worker on each side
 EDGE = 0.05  # this close to the picture's border counts as near the edge
+PEOPLE = 3  # the most people we follow in one clip
+PASSING_SECONDS = 3  # anyone seen for less than this is walking past
+POOL_SECONDS = 3  # with several people, keep looking this long after the first sighting
+SAME_PERSON = 0.5  # boxes overlapping this much (shared area / total area) are one person
+LOST_SECONDS = 0.5  # a longer gap between sightings doesn't count as time seen
 
 Box = tuple[float, float, float, float]  # left, top, right, bottom as fractions of the picture
+
+
+@dataclass(frozen=True)
+class Track:
+    """One person followed through the clip."""
+
+    frames: list[RawFrame]
+    boxes: list[tuple[float, Box]]  # (seconds, where they are in the whole picture), each frame
 
 
 def _box(points) -> Box:
@@ -70,6 +84,50 @@ def _tiles(cols: int = 3, rows: int = 2) -> list[Box]:
 
 def _near_edge(box: Box) -> bool:
     return min(box[0], box[1], 1 - box[2], 1 - box[3]) < EDGE
+
+
+def _area(box: Box) -> float:
+    return max(0.0, box[2] - box[0]) * max(0.0, box[3] - box[1])
+
+
+def _overlap(a: Box, b: Box) -> float:
+    """Shared area over total area: 1 for the same box, 0 for boxes apart."""
+    shared = _area((max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])))
+    total = _area(a) + _area(b) - shared
+    return shared / total if total else 0.0
+
+
+def _distinct(boxes: list[Box], most: int) -> list[Box]:
+    """The biggest boxes, one per person: the whole picture and a tile can both see someone."""
+    kept: list[Box] = []
+    for box in sorted(boxes, key=_area, reverse=True):
+        if len(kept) < most and all(_overlap(box, other) < SAME_PERSON for other in kept):
+            kept.append(box)
+    return kept
+
+
+def _seen_seconds(track: Track) -> float:
+    times = [frame.seconds for frame in track.frames]
+    return sum(min(b - a, LOST_SECONDS) for a, b in zip(times, times[1:]))
+
+
+def _same_person(a: Track, b: Track) -> bool:
+    """Two crops followed one person when their boxes overlap for most of the clip."""
+    theirs = dict(b.boxes)
+    shared = [(box, theirs[t]) for t, box in a.boxes if t in theirs]
+    return bool(shared) and sum(_overlap(x, y) >= SAME_PERSON for x, y in shared) > len(shared) / 2
+
+
+def _keep(tracks: list[Track]) -> tuple[list[Track], int]:
+    """Drop passers-by and doubles, then sort left to right. Also says how many passed by."""
+    staying = [t for t in tracks if _seen_seconds(t) >= PASSING_SECONDS]
+    staying.sort(key=lambda t: median(_area(box) for _, box in t.boxes), reverse=True)
+    kept: list[Track] = []
+    for track in staying:  # biggest first, so the bigger of two doubles stays
+        if not any(_same_person(track, other) for other in kept):
+            kept.append(track)
+    kept.sort(key=lambda t: median((box[0] + box[2]) / 2 for _, box in t.boxes))
+    return kept, len(tracks) - len(staying)
 
 
 def _nearest(boxes: list[Box], previous: Box) -> int:
@@ -129,7 +187,18 @@ def _frames(cv2, path: Path, max_seconds: float, per_second: float):
 
 
 def read_video(path: Path, *, max_seconds: float = 40) -> list[RawFrame]:
-    """Follow the one worker doing the lifting, even if others walk past.
+    """Follow the one worker doing the lifting, even if others walk past."""
+    tracks = _follow(path, max_seconds, people=1)
+    return tracks[0].frames if tracks else []
+
+
+def read_people(path: Path, *, max_seconds: float = 40) -> tuple[list[Track], int]:
+    """Follow up to 3 people, left to right. Also says how many walked past and were left out."""
+    return _keep(_follow(path, max_seconds, people=PEOPLE))
+
+
+def _follow(path: Path, max_seconds: float, people: int) -> list[Track]:
+    """Find up to `people` people, then follow each in their own crop, reading the clip once.
 
     Import mediapipe and cv2 inside this function, so the rest of the module
     works on a machine that does not have them installed."""
@@ -154,38 +223,55 @@ def read_video(path: Path, *, max_seconds: float = 40) -> list[RawFrame]:
         h, w = picture.shape[:2]
         return picture[int(box[1] * h):int(box[3] * h), int(box[0] * w):int(box[2] * w)]
 
-    # 1. Find the worker. MediaPipe shrinks the picture to about 256 pixels, so
+    # 1. Find the people. MediaPipe shrinks the picture to about 256 pixels, so
     # on a wide CCTV view people vanish: look in overlapping tiles as well.
-    # ponytail: the biggest person when someone first appears is taken as the
-    # worker; ask the user to mark the station if passers-by get picked.
-    worker = None
+    # ponytail: only people in view at the first look are followed, biggest
+    # first; someone who arrives later is missed.
+    # One look rarely sees every small person, so with several people we pool
+    # the looks for POOL_SECONDS after the first sighting.
+    pool: list[Box] = []
+    first = None
     with landmarker(3, vision.RunningMode.IMAGE) as find:
-        for _, picture in _frames(cv2, path, min(max_seconds, FIND_SECONDS), FIND_PER_SECOND):
-            boxes = [_outside(_box(pose), tile)
+        for ms, picture in _frames(cv2, path, min(max_seconds, FIND_SECONDS), FIND_PER_SECOND):
+            pool += [_outside(_box(pose), tile)
                      for tile in _tiles() for pose in find.detect(image(cut(picture, tile))).pose_landmarks]
-            if boxes:
-                worker = max(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+            if pool and first is None:
+                first = len(pool), ms
+            if pool and (people == 1 or ms - first[1] >= POOL_SECONDS * 1000):
                 break
-    if worker is None:
+    # The biggest person at the first sighting always comes first: it is who
+    # read_video follows, so one person gets the same numbers from both routes.
+    found = _distinct(pool[:first[0]], 1) if pool else []
+    found += [box for box in _distinct(pool, people)
+              if all(_overlap(box, other) < SAME_PERSON for other in found)][:people - 1]
+    if not found:
         return []
 
-    # 2. Crop to the station around them, then follow the same person through
-    # the clip. The crop never moves, so MediaPipe's tracking stays valid, and
-    # world landmarks are in metres whatever the crop.
-    crop = _widen(worker, MARGIN)
-    previous = _inside(worker, crop)
-    frames = []
-    with landmarker(2) as follow:
+    # 2. Crop to the station around each person, then follow them through the
+    # clip. A crop never moves, so MediaPipe's tracking stays valid, and world
+    # landmarks are in metres whatever the crop. Each person has their own
+    # landmarker, because each one remembers where its person was.
+    crops = [_widen(box, MARGIN) for box in found]
+    previous = [_inside(box, crop) for box, crop in zip(found, crops)]
+    seen: list[tuple[list[RawFrame], list[tuple[float, Box]]]] = [([], []) for _ in found]
+    followers = [landmarker(2) for _ in found]
+    try:
         for ms, picture in _frames(cv2, path, max_seconds, FOLLOW_PER_SECOND):
-            result = follow.detect_for_video(image(cut(picture, crop)), ms)
-            if not result.pose_landmarks:
-                continue  # body.py works from each frame's time, so a gap is fine
-            boxes = [_box(pose) for pose in result.pose_landmarks]
-            i = _nearest(boxes, previous)
-            previous = boxes[i]
-            frames.append(RawFrame(
-                seconds=ms / 1000,
-                landmarks=[(p.x, p.y, p.z, p.visibility or 0.0) for p in result.pose_world_landmarks[i]],
-                near_edge=_near_edge(_outside(previous, crop)),
-            ))
-    return frames
+            for k, (follow, crop) in enumerate(zip(followers, crops)):
+                result = follow.detect_for_video(image(cut(picture, crop)), ms)
+                if not result.pose_landmarks:
+                    continue  # body.py works from each frame's time, so a gap is fine
+                boxes = [_box(pose) for pose in result.pose_landmarks]
+                i = _nearest(boxes, previous[k])
+                previous[k] = boxes[i]
+                where = _outside(previous[k], crop)
+                seen[k][0].append(RawFrame(
+                    seconds=ms / 1000,
+                    landmarks=[(p.x, p.y, p.z, p.visibility or 0.0) for p in result.pose_world_landmarks[i]],
+                    near_edge=_near_edge(where),
+                ))
+                seen[k][1].append((ms / 1000, where))
+    finally:
+        for follow in followers:
+            follow.close()
+    return [Track(frames, boxes) for frames, boxes in seen if frames]
