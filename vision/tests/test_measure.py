@@ -63,3 +63,23 @@ def test_a_clip_with_no_lift_warns_instead_of_guessing(frames):
     assert found.lifts_seen == 0
     assert found.warnings
     assert found.pick_height_cm.confidence == 0
+
+
+def backwards(frames):
+    end = frames[-1].seconds
+    return [frame.model_copy(update={"seconds": end - frame.seconds}) for frame in reversed(frames)]
+
+
+def test_finds_a_lowering_as_the_lift_played_backwards(frames):
+    (lift,) = find_lifts(frames)
+    (lowering,) = find_lifts(backwards(frames))
+    last = len(frames) - 1
+    assert lowering.pick == pytest.approx(last - lift.place, abs=3)
+    assert lowering.place == pytest.approx(last - lift.pick, abs=3)
+
+
+def test_measures_a_lowering_station(frames):
+    found = measure(backwards(repeated(frames, 3)), fps=30)
+    assert found.lifts_seen == 3
+    assert found.pick_height_cm.value == pytest.approx(80, abs=4)
+    assert found.place_height_cm.value == pytest.approx(35, abs=4)

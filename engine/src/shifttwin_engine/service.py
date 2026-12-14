@@ -15,12 +15,15 @@ from shifttwin_contracts import (
     AssessRequest,
     OptimiseRequest,
     OptimiseResult,
+    PostureRequest,
+    PostureTime,
     ShiftReplay,
 )
 
 from .optimise import NoLayout, optimise
 from .posture import CannotReach
 from .replay import replay
+from .risky import NothingVisible, posture_time
 from .score import assess
 
 router = APIRouter(prefix="/engine", tags=["engine"])
@@ -30,7 +33,7 @@ router = APIRouter(prefix="/engine", tags=["engine"])
 def explained() -> Iterator[None]:
     try:
         yield
-    except (CannotReach, NoLayout) as problem:
+    except (CannotReach, NoLayout, NothingVisible) as problem:
         raise HTTPException(422, str(problem)) from problem
 
 
@@ -50,6 +53,12 @@ def post_replay(request: AssessRequest) -> ShiftReplay:
 def post_optimise(request: OptimiseRequest) -> OptimiseResult:
     with explained():
         return optimise(request)
+
+
+@router.post("/posture")
+def post_posture(request: PostureRequest) -> PostureTime:
+    with explained():
+        return posture_time(request)
 
 
 app = FastAPI(title="ShiftTwin engine")
