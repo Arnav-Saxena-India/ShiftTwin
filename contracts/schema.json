@@ -217,7 +217,7 @@
           "type": "array"
         },
         "lift_by": {
-          "description": "Label of the person whose lift this station is",
+          "description": "Label of the person whose lift the station's own `task` is",
           "title": "Lift By",
           "type": "string"
         }
@@ -902,6 +902,47 @@
       "title": "PersonBox",
       "type": "object"
     },
+    "PersonLift": {
+      "additionalProperties": false,
+      "description": "Someone else's lift at the same station, from the same clip. It is searched\nand scored on its own, like the station's `task`.",
+      "properties": {
+        "label": {
+          "description": "Who it is in the clip, such as Worker 2",
+          "title": "Label",
+          "type": "string"
+        },
+        "task": {
+          "$ref": "#/$defs/LiftTask"
+        },
+        "limits": {
+          "$ref": "#/$defs/LayoutLimits",
+          "default": {
+            "pick_height_cm": null,
+            "pick_distance_cm": null,
+            "place_height_cm": null,
+            "place_distance_cm": null,
+            "turn_deg": null
+          }
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OptimiseResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "label",
+        "task"
+      ],
+      "title": "PersonLift",
+      "type": "object"
+    },
     "PersonSeen": {
       "additionalProperties": false,
       "properties": {
@@ -1432,6 +1473,15 @@
           ],
           "default": null
         },
+        "others": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PersonLift"
+          },
+          "maxItems": 2,
+          "title": "Others",
+          "type": "array"
+        },
         "id": {
           "title": "Id",
           "type": "string"
@@ -1508,6 +1558,15 @@
             }
           ],
           "default": null
+        },
+        "others": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PersonLift"
+          },
+          "maxItems": 2,
+          "title": "Others",
+          "type": "array"
         }
       },
       "required": [

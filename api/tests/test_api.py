@@ -56,6 +56,30 @@ def test_a_station_keeps_how_everyone_in_its_clip_moved(client):
     assert client.post("/stations", json=new_station(client)).json()["clip"] is None
 
 
+def test_everyone_at_a_station_gets_their_own_result(client):
+    body = new_station(client)
+    second = {"label": "Worker 2", "task": {**body["task"], "load_kg": 5}, "limits": body["limits"]}
+    body["others"] = [second]
+    path = f"/stations/{client.post('/stations', json=body).json()['id']}"
+
+    *_, last = live(client, path, who="Worker 2")
+    saved = client.get(path).json()
+    assert saved["result"] is None
+    assert saved["others"][0]["result"] == last.result.model_dump(mode="json")
+    live(client, path)
+    both = client.get(path).json()
+    assert both["result"] and both["others"] == saved["others"]
+    assert both["result"]["before"] != both["others"][0]["result"]["before"]
+
+    # New limits for one person leave the other's result alone.
+    body["others"] = [{**second, "limits": {"pick_height_cm": {"min": 20, "max": 60}}}]
+    edited = client.put(path, json=body).json()
+    assert edited["result"] == both["result"]
+    assert edited["others"][0]["result"] is None
+
+    assert client.post(f"{path}/search", params={"who": "Worker 3"}).status_code == 404
+
+
 @pytest.mark.parametrize("load", [0, -5, "heavy"])
 def test_bad_input_is_refused(client, load):
     body = new_station(client)
@@ -112,8 +136,8 @@ def test_a_station_deleted_during_the_search_stays_deleted(client, monkeypatch):
     assert client.get(path).status_code == 404
 
 
-def live(client, path):
-    response = client.post(f"{path}/search")
+def live(client, path, **who):
+    response = client.post(f"{path}/search", params=who)
     assert response.status_code == 200
     return [SearchUpdate.model_validate_json(line) for line in response.text.splitlines()]
 

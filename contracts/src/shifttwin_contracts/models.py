@@ -436,7 +436,17 @@ class Clip(Model):
     """What we keep of a CCTV clip: how the joints moved, and never the footage."""
 
     people: Annotated[list[Movement], Field(min_length=1, max_length=3)]
-    lift_by: str = Field(description="Label of the person whose lift this station is")
+    lift_by: str = Field(description="Label of the person whose lift the station's own `task` is")
+
+
+class PersonLift(Model):
+    """Someone else's lift at the same station, from the same clip. It is searched
+    and scored on its own, like the station's `task`."""
+
+    label: str = Field(description="Who it is in the clip, such as Worker 2")
+    task: LiftTask
+    limits: LayoutLimits = LayoutLimits()
+    result: OptimiseResult | None = None
 
 
 class StationInput(Model):
@@ -446,6 +456,7 @@ class StationInput(Model):
     population: Annotated[list[Worker], Field(min_length=1)]
     limits: LayoutLimits = LayoutLimits()
     clip: Clip | None = None
+    others: Annotated[list[PersonLift], Field(max_length=2)] = []
 
 
 class Station(StationInput):
