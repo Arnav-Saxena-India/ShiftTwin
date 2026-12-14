@@ -17,6 +17,7 @@ SLOW_FPS = 10  # below this, short stops at the pick and place can fall between 
 LOST_SECONDS = 0.5  # a gap this long means MediaPipe lost the worker
 STEEP_DEG = 35  # a camera looking down more than this hides the trunk's twist
 EDGE_SHARE = 0.1  # warn when the worker is near the picture's edge this often
+DARK_SHARE = 0.3  # warn when this much of the clip was too dark to use as it was
 
 
 def _twist(frame: PoseFrame) -> float:
@@ -106,9 +107,14 @@ def measure(frames: list[PoseFrame], *, fps: float) -> VideoMeasurement:
 
 def with_camera_checks(found: VideoMeasurement, raw: list[RawFrame]) -> VideoMeasurement:
     """What only the raw clip can tell: how the camera sees the worker."""
-    if not raw or found.lifts_seen == 0:
+    if not raw:
         return found
     update: dict = {"warnings": list(found.warnings)}
+    if np.mean([frame.dark for frame in raw]) >= DARK_SHARE:  # explains a missing lift too
+        update["warnings"].append("The clip is dark. We brightened it to find the worker, "
+                                  "but please check every number.")
+    if found.lifts_seen == 0:
+        return found.model_copy(update=update)
     tilt = camera_tilt_deg(raw)
     if tilt > STEEP_DEG:
         update["warnings"].append(f"The camera looks down steeply ({tilt:.0f} degrees), "
