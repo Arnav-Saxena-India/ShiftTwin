@@ -2,6 +2,8 @@
 
 Turns one CCTV clip into five station measurements. **Owner: Rishabh.**
 
+The next job, following several people, is described in [TEAM.md](../TEAM.md).
+
 ```bash
 pip install -e contracts -e "vision[dev,video]"
 pytest vision

@@ -13,6 +13,8 @@ SHAPES = {
     "optimise_result": c.OptimiseResult,
     "shift_replay": c.ShiftReplay,
     "video_measurement": c.VideoMeasurement,
+    "people_measurement": c.PeopleMeasurement,
+    "posture_time": c.PostureTime,
     "parsed_limits": c.ParsedLimits,
     "advice": c.Advice,
 }

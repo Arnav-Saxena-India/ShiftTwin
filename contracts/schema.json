@@ -732,6 +732,113 @@
       "title": "ParsedLimits",
       "type": "object"
     },
+    "PeopleMeasurement": {
+      "additionalProperties": false,
+      "description": "Everyone we could follow in one clip. Nobody is identified.",
+      "properties": {
+        "people": {
+          "items": {
+            "$ref": "#/$defs/PersonSeen"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "People",
+          "type": "array"
+        },
+        "warnings": {
+          "description": "About the whole clip, not one person",
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "people",
+        "warnings"
+      ],
+      "title": "PeopleMeasurement",
+      "type": "object"
+    },
+    "PersonBox": {
+      "additionalProperties": false,
+      "description": "Where someone is in the picture, as fractions of its width and height, so\nthe website can mark them on the user's own copy of the clip.",
+      "properties": {
+        "seconds": {
+          "minimum": 0,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "left": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Left",
+          "type": "number"
+        },
+        "top": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Top",
+          "type": "number"
+        },
+        "right": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Right",
+          "type": "number"
+        },
+        "bottom": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Bottom",
+          "type": "number"
+        }
+      },
+      "required": [
+        "seconds",
+        "left",
+        "top",
+        "right",
+        "bottom"
+      ],
+      "title": "PersonBox",
+      "type": "object"
+    },
+    "PersonSeen": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "description": "Worker 1, 2, 3 from left to right. Never a name and never a ranking.",
+          "title": "Label",
+          "type": "string"
+        },
+        "stature_cm": {
+          "description": "The height that their distances were scaled to",
+          "title": "Stature Cm",
+          "type": "number"
+        },
+        "boxes": {
+          "description": "Two a second is plenty",
+          "items": {
+            "$ref": "#/$defs/PersonBox"
+          },
+          "title": "Boxes",
+          "type": "array"
+        },
+        "measurement": {
+          "$ref": "#/$defs/VideoMeasurement"
+        }
+      },
+      "required": [
+        "label",
+        "stature_cm",
+        "boxes",
+        "measurement"
+      ],
+      "title": "PersonSeen",
+      "type": "object"
+    },
     "PoseFrame": {
       "additionalProperties": false,
       "properties": {
@@ -776,6 +883,119 @@
         "visibility"
       ],
       "title": "PoseFrame",
+      "type": "object"
+    },
+    "PostureRequest": {
+      "additionalProperties": false,
+      "description": "One person's frames from a clip. They don't have to be lifting.",
+      "properties": {
+        "frames": {
+          "items": {
+            "$ref": "#/$defs/PoseFrame"
+          },
+          "minItems": 2,
+          "title": "Frames",
+          "type": "array"
+        },
+        "load_kg": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Load Kg",
+          "type": "number"
+        },
+        "grip": {
+          "$ref": "#/$defs/Grip",
+          "default": "good"
+        }
+      },
+      "required": [
+        "frames"
+      ],
+      "title": "PostureRequest",
+      "type": "object"
+    },
+    "PostureSample": {
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {
+          "minimum": 0,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "score": {
+          "maximum": 15,
+          "minimum": 1,
+          "title": "Score",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seconds",
+        "score"
+      ],
+      "title": "PostureSample",
+      "type": "object"
+    },
+    "PostureTime": {
+      "additionalProperties": false,
+      "description": "How long someone spent at each REBA risk level. Seconds with no clear view\nare left out, and never counted as low risk.",
+      "properties": {
+        "samples": {
+          "items": {
+            "$ref": "#/$defs/PostureSample"
+          },
+          "minItems": 1,
+          "title": "Samples",
+          "type": "array"
+        },
+        "low_seconds": {
+          "description": "REBA 1 to 3",
+          "minimum": 0,
+          "title": "Low Seconds",
+          "type": "number"
+        },
+        "medium_seconds": {
+          "description": "REBA 4 to 7",
+          "minimum": 0,
+          "title": "Medium Seconds",
+          "type": "number"
+        },
+        "high_seconds": {
+          "description": "REBA 8 and above",
+          "minimum": 0,
+          "title": "High Seconds",
+          "type": "number"
+        },
+        "bent_seconds": {
+          "description": "Back bent forward more than 60 degrees",
+          "minimum": 0,
+          "title": "Bent Seconds",
+          "type": "number"
+        },
+        "arms_up_seconds": {
+          "description": "An upper arm raised above 90 degrees",
+          "minimum": 0,
+          "title": "Arms Up Seconds",
+          "type": "number"
+        },
+        "worst": {
+          "$ref": "#/$defs/PoseFrame"
+        },
+        "worst_reba": {
+          "$ref": "#/$defs/Reba"
+        }
+      },
+      "required": [
+        "samples",
+        "low_seconds",
+        "medium_seconds",
+        "high_seconds",
+        "bent_seconds",
+        "arms_up_seconds",
+        "worst",
+        "worst_reba"
+      ],
+      "title": "PostureTime",
       "type": "object"
     },
     "Range": {

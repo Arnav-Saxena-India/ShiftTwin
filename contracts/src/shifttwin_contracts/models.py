@@ -310,6 +310,63 @@ class VideoMeasurement(Model):
     source: Literal["sample", "video"]
 
 
+class PersonBox(Model):
+    """Where someone is in the picture, as fractions of its width and height, so
+    the website can mark them on the user's own copy of the clip."""
+
+    seconds: NonNegative
+    left: Fraction
+    top: Fraction
+    right: Fraction
+    bottom: Fraction
+
+
+class PersonSeen(Model):
+    label: str = Field(
+        description="Worker 1, 2, 3 from left to right. Never a name and never a ranking."
+    )
+    stature_cm: float = Field(description="The height that their distances were scaled to")
+    boxes: list[PersonBox] = Field(description="Two a second is plenty")
+    measurement: VideoMeasurement
+
+
+class PeopleMeasurement(Model):
+    """Everyone we could follow in one clip. Nobody is identified."""
+
+    people: Annotated[list[PersonSeen], Field(min_length=1, max_length=3)]
+    warnings: list[str] = Field(description="About the whole clip, not one person")
+
+
+# ------------------------------------------------- time in risky postures
+
+
+class PostureRequest(Model):
+    """One person's frames from a clip. They don't have to be lifting."""
+
+    frames: Annotated[list[PoseFrame], Field(min_length=2)]
+    load_kg: NonNegative = 0
+    grip: Grip = Grip.GOOD
+
+
+class PostureSample(Model):
+    seconds: NonNegative
+    score: Annotated[int, Field(ge=1, le=15)]
+
+
+class PostureTime(Model):
+    """How long someone spent at each REBA risk level. Seconds with no clear view
+    are left out, and never counted as low risk."""
+
+    samples: Annotated[list[PostureSample], Field(min_length=1)]
+    low_seconds: NonNegative = Field(description="REBA 1 to 3")
+    medium_seconds: NonNegative = Field(description="REBA 4 to 7")
+    high_seconds: NonNegative = Field(description="REBA 8 and above")
+    bent_seconds: NonNegative = Field(description="Back bent forward more than 60 degrees")
+    arms_up_seconds: NonNegative = Field(description="An upper arm raised above 90 degrees")
+    worst: PoseFrame
+    worst_reba: Reba
+
+
 # --------------------------------------------------------- advisor, in and out
 
 

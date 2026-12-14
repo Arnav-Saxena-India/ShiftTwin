@@ -35,6 +35,7 @@ export type Joint =
   | "knee_r"
   | "ankle_l"
   | "ankle_r";
+export type Grip2 = "good" | "fair" | "poor";
 
 export interface ShiftTwin {
   [k: string]: unknown;
@@ -349,6 +350,76 @@ export interface Understood {
   effect: string;
 }
 /**
+ * Everyone we could follow in one clip. Nobody is identified.
+ *
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "PeopleMeasurement".
+ */
+export interface PeopleMeasurement {
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  people: [PersonSeen] | [PersonSeen, PersonSeen] | [PersonSeen, PersonSeen, PersonSeen];
+  /**
+   * About the whole clip, not one person
+   */
+  warnings: string[];
+}
+/**
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "PersonSeen".
+ */
+export interface PersonSeen {
+  /**
+   * Worker 1, 2, 3 from left to right. Never a name and never a ranking.
+   */
+  label: string;
+  /**
+   * The height that their distances were scaled to
+   */
+  stature_cm: number;
+  /**
+   * Two a second is plenty
+   */
+  boxes: PersonBox[];
+  measurement: VideoMeasurement;
+}
+/**
+ * Where someone is in the picture, as fractions of its width and height, so
+ * the website can mark them on the user's own copy of the clip.
+ *
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "PersonBox".
+ */
+export interface PersonBox {
+  seconds: number;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+/**
+ * What one CCTV clip says about a task. Load, rate and shift length are
+ * not here: a camera cannot weigh a box, and a short clip does not show a
+ * normal hour. The user types those in.
+ *
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "VideoMeasurement".
+ */
+export interface VideoMeasurement {
+  pick_height_cm: Measured;
+  pick_distance_cm: Measured;
+  place_height_cm: Measured;
+  place_distance_cm: Measured;
+  turn_deg: Measured;
+  lifts_seen: number;
+  fps: number;
+  frames: PoseFrame[];
+  warnings: string[];
+  source: "sample" | "video";
+}
+/**
  * This interface was referenced by `ShiftTwin`'s JSON-Schema
  * via the `definition` "PoseFrame".
  */
@@ -362,6 +433,63 @@ export interface PoseFrame {
     [k: string]: [unknown, unknown, unknown];
   };
   visibility: number;
+}
+/**
+ * One person's frames from a clip. They don't have to be lifting.
+ *
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "PostureRequest".
+ */
+export interface PostureRequest {
+  /**
+   * @minItems 2
+   */
+  frames: [PoseFrame, PoseFrame, ...PoseFrame[]];
+  load_kg?: number;
+  grip?: Grip2;
+}
+/**
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "PostureSample".
+ */
+export interface PostureSample {
+  seconds: number;
+  score: number;
+}
+/**
+ * How long someone spent at each REBA risk level. Seconds with no clear view
+ * are left out, and never counted as low risk.
+ *
+ * This interface was referenced by `ShiftTwin`'s JSON-Schema
+ * via the `definition` "PostureTime".
+ */
+export interface PostureTime {
+  /**
+   * @minItems 1
+   */
+  samples: [PostureSample, ...PostureSample[]];
+  /**
+   * REBA 1 to 3
+   */
+  low_seconds: number;
+  /**
+   * REBA 4 to 7
+   */
+  medium_seconds: number;
+  /**
+   * REBA 8 and above
+   */
+  high_seconds: number;
+  /**
+   * Back bent forward more than 60 degrees
+   */
+  bent_seconds: number;
+  /**
+   * An upper arm raised above 90 degrees
+   */
+  arms_up_seconds: number;
+  worst: PoseFrame;
+  worst_reba: Reba;
 }
 /**
  * This interface was referenced by `ShiftTwin`'s JSON-Schema
@@ -484,24 +612,4 @@ export interface LayoutLimits3 {
   place_height_cm?: Range | null;
   place_distance_cm?: Range | null;
   turn_deg?: Range | null;
-}
-/**
- * What one CCTV clip says about a task. Load, rate and shift length are
- * not here: a camera cannot weigh a box, and a short clip does not show a
- * normal hour. The user types those in.
- *
- * This interface was referenced by `ShiftTwin`'s JSON-Schema
- * via the `definition` "VideoMeasurement".
- */
-export interface VideoMeasurement {
-  pick_height_cm: Measured;
-  pick_distance_cm: Measured;
-  place_height_cm: Measured;
-  place_distance_cm: Measured;
-  turn_deg: Measured;
-  lifts_seen: number;
-  fps: number;
-  frames: PoseFrame[];
-  warnings: string[];
-  source: "sample" | "video";
 }
