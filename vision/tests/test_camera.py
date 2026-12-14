@@ -31,3 +31,20 @@ def test_steep_cameras_and_edges_warn(frames):
 def test_a_level_camera_in_the_middle_adds_nothing(frames):
     found = measure(frames, fps=30)
     assert with_camera_checks(found, [standing()] * 10) == found
+
+
+def test_a_dark_clip_warns(frames):
+    found = measure(frames, fps=30)
+    dark = [replace(standing(), dark=True)] * 10
+    assert len(with_camera_checks(found, dark).warnings) == len(found.warnings) + 1
+
+
+def test_only_dark_pictures_are_brightened():
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("cv2")  # vision[video]; CI installs without it
+    from shifttwin_vision.landmarks import _brighten
+
+    daylight = np.full((90, 160, 3), 120, np.uint8)
+    assert _brighten(daylight) is daylight  # normal clips give the same numbers as before
+    night = np.random.default_rng(0).integers(5, 40, (90, 160, 3)).astype(np.uint8)
+    assert _brighten(night).mean() > 3 * night.mean()

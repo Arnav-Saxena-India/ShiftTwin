@@ -14,6 +14,8 @@ class RawFrame:
     landmarks: list[tuple[float, float, float, float]]
     # The worker touches the picture's border, where wide lenses bend it
     near_edge: bool = False
+    # The picture was too dark to use as it was, so we brightened it
+    dark: bool = False
 
 
 # The model is not in git (.gitignore has *.task). It downloads once, on first use.
@@ -29,6 +31,7 @@ FIND_PER_SECOND = 2  # looking is slow: it searches the whole picture and every 
 FOLLOW_PER_SECOND = 15  # on our test clips, 30 a second gave the same heights in twice the time
 MARGIN = 0.75  # the crop reaches this many body heights beyond the worker on each side
 EDGE = 0.05  # this close to the picture's border counts as near the edge
+DARK = 60  # average brightness (0 to 255) below which a picture counts as dark
 PEOPLE = 3  # the most people we follow in one clip
 PASSING_SECONDS = 3  # anyone seen for less than this is walking past
 POOL_SECONDS = 3  # with several people, keep looking this long after the first sighting
@@ -80,6 +83,26 @@ def _tiles(cols: int = 3, rows: int = 2) -> list[Box]:
         (max(0.0, (c - 0.25) * w), max(0.0, (r - 0.25) * h), min(1.0, (c + 1.25) * w), min(1.0, (r + 1.25) * h))
         for c in range(cols) for r in range(rows)
     ]
+
+
+def _is_dark(bgr) -> bool:
+    import cv2
+
+    return cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY).mean() < DARK
+
+
+def _brighten(bgr):
+    """Dark CCTV: smooth the grain first, then stretch the contrast. Brightening
+    alone made the grain louder, and MediaPipe then found fewer people, not more.
+    Pictures that aren't dark are left exactly as they are."""
+    import cv2
+    import numpy as np
+
+    if not _is_dark(bgr):
+        return bgr
+    calm = cv2.GaussianBlur(bgr, (5, 5), 0)
+    low, high = np.percentile(calm, (1, 99.5))
+    return np.clip((calm.astype(np.float32) - low) * (200 / max(high - low, 1)), 0, 255).astype(np.uint8)
 
 
 def _near_edge(box: Box) -> bool:
@@ -233,6 +256,7 @@ def _follow(path: Path, max_seconds: float, people: int) -> list[Track]:
     first = None
     with landmarker(3, vision.RunningMode.IMAGE) as find:
         for ms, picture in _frames(cv2, path, min(max_seconds, FIND_SECONDS), FIND_PER_SECOND):
+            picture = _brighten(picture)
             pool += [_outside(_box(pose), tile)
                      for tile in _tiles() for pose in find.detect(image(cut(picture, tile))).pose_landmarks]
             if pool and first is None:
@@ -257,6 +281,8 @@ def _follow(path: Path, max_seconds: float, people: int) -> list[Track]:
     followers = [landmarker(2) for _ in found]
     try:
         for ms, picture in _frames(cv2, path, max_seconds, FOLLOW_PER_SECOND):
+            dark = _is_dark(picture)  # decided on the whole picture: a shadowy crop isn't a dark clip
+            picture = _brighten(picture)
             for k, (follow, crop) in enumerate(zip(followers, crops)):
                 result = follow.detect_for_video(image(cut(picture, crop)), ms)
                 if not result.pose_landmarks:
@@ -269,6 +295,7 @@ def _follow(path: Path, max_seconds: float, people: int) -> list[Track]:
                     seconds=ms / 1000,
                     landmarks=[(p.x, p.y, p.z, p.visibility or 0.0) for p in result.pose_world_landmarks[i]],
                     near_edge=_near_edge(where),
+                    dark=dark,
                 ))
                 seen[k][1].append((ms / 1000, where))
     finally:
