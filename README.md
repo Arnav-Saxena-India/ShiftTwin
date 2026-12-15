@@ -134,7 +134,8 @@ flowchart LR
    you set. When a bin moves, the body moves with it, so every layout gets its own
    posture.
 4. **Choose.** It recommends the smallest move that is enough. Nobody's back load
-   may go up, and nobody may end up in a high-risk posture.
+   may go up, nobody may end up in a high-risk posture, and a posture that is
+   already high-risk is brought down too.
 
 ## The science
 

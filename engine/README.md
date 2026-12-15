@@ -35,7 +35,9 @@ reaches.
 **The search** weighs back damage against how much has to move. It recommends the
 smallest move that brings the lifting index to 1.0 or less and LiFFT risk to 50%
 or less. Nobody's back load may rise, and nobody may end up in a high-risk
-posture. If no layout gets there, it recommends the one that comes closest.
+posture. If someone is already in one, the fix brings it down too whenever a
+layout allows it: a closer bin passes both limits, but only a higher one stops
+the bending. If no layout gets there, it recommends the one that comes closest.
 
 ## Rules to keep
 

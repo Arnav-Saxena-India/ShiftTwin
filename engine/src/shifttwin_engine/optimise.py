@@ -7,7 +7,9 @@ trade-off front, and a quick local search then sharpens it.
 The layout we recommend is the one that moves least and still gets under two
 limits: a lifting index of 1.0, and 50% LiFFT risk. If no layout gets there, we
 recommend the one that comes closest. A fix never trades one worker for another:
-nobody's back load may rise, and nobody's posture may become high-risk.
+nobody's back load may rise, and nobody's posture may become high-risk. A posture
+that is already high-risk has to come down too, whenever a change is needed anyway
+and some layout allows it.
 """
 
 import math
@@ -245,13 +247,21 @@ class _Search:
     def recommend(self, before: Assessment) -> Iterator[None]:
         """Find `best`, the least work that is enough for every worker."""
         today = self.bench.damages([before.layout])[0]
-        allowed = [max(w.reba.score, HIGH_POSTURE - 1) for w in before.workers]
+        # Passing both limits isn't enough if someone still bends badly to do it:
+        # lifting index and LiFFT barely notice a low bin, but REBA does.
+        fixed = [HIGH_POSTURE - 1] * len(before.workers)
+        no_worse = [max(w.reba.score, HIGH_POSTURE - 1) for w in before.workers]
 
-        def kind(t: Tried) -> bool:
-            """Nobody ends up worse off."""
-            return all(a <= b for a, b in zip(t.damages, today)) and all(
-                a <= b for a, b in zip(self.bench.postures(t.layout), allowed)
-            )
+        def kind_to(allowed: list[int]):
+            def kind(t: Tried) -> bool:
+                """Nobody ends up worse off, and no posture is above `allowed`."""
+                return all(a <= b for a, b in zip(t.damages, today)) and all(
+                    a <= b for a, b in zip(self.bench.postures(t.layout), allowed)
+                )
+
+            return kind
+
+        kind = kind_to(no_worse)
 
         options = self.reachable()
         if not options:
@@ -264,6 +274,12 @@ class _Search:
             return
         uncovered, share = closest.over
         enough = (uncovered, 1 if share <= 1 else share * CLOSE_ENOUGH)
+        # Only when something has to move anyway: a station that already passes
+        # both limits is left alone.
+        strict = kind_to(fixed)
+        needs_a_change = not (self.score([self.now])[0].over <= enough)
+        if needs_a_change and any(t.over <= enough and strict(t) for t in options):
+            kind = strict
 
         def first_good(found: list[Tried]) -> Tried | None:
             by_effort = sorted(found, key=lambda t: (t.effort, t.damage))

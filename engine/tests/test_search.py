@@ -169,3 +169,23 @@ def test_the_live_search_counts_every_safe_layout_and_shows_some(task, populatio
         seen = now.under_limits
     assert seen
     assert {t.worker for r in rounds for t in r.tried} <= {w.label for w in population}
+
+
+def test_a_high_risk_posture_is_fixed_when_a_layout_allows_it(population):
+    """Pulling the bin closer was enough for both limits, but left the worker
+    bending to 40 cm. Raising the bin fixes that as well."""
+    from shifttwin_contracts import LiftTask
+
+    task = LiftTask(
+        name="Packing bench",
+        load_kg=12,
+        lifts_per_hour=60,
+        shift_hours=8,
+        layout=dict(
+            pick_height_cm=40, pick_distance_cm=36, place_height_cm=97, place_distance_cm=55, turn_deg=17
+        ),
+    )
+    result = optimise(OptimiseRequest(task=task, population=population))
+    assert max(w.reba.score for w in result.before.workers) >= 8
+    assert max(w.reba.score for w in result.after.workers) < 8
+    assert result.after.layout.pick_height_cm > 40
